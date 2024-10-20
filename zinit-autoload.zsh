@@ -3319,7 +3319,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 integer pager_pid=$!
                 # Redirect the whole watchdog: an open stdout makes a captured update wait for the sleep.
                 { sleep 20 && kill -9 $pager_pid; } >/dev/null 2>&1 &!
-                { wait $pager_pid; } > /dev/null 2>&1
+                integer kill_pager_pid=$!
+                { wait $pager_pid; kill -9 $kill_pager_pid; } > /dev/null 2>&1
               fi
 
               local -a log
