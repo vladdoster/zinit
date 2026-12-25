@@ -3336,7 +3336,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             # Block common for Git and gh-r plugins.
             reply=(
                 ${(on)ZINIT_EXTS2[(I)zinit hook:no-e-\!atpull-pre <->]}
-                ${${ICE[atpull]:#\!*}:+${(on)ZINIT_EXTS[(I)z-annex hook:\!atpull-<-> <->]}}
+                # The x keeps the test true when there is no atpull ice.
+                ${${${:-x$ICE[atpull]}:#x\!*}:+${(on)ZINIT_EXTS[(I)z-annex hook:\!atpull-<-> <->]}}
                 ${(on)ZINIT_EXTS2[(I)zinit hook:no-e-\!atpull-post <->]}
             )
             for key in "${reply[@]}"; do

@@ -278,6 +278,20 @@
   assert "$(command git -C $pd rev-parse HEAD)" same_as "$(command git -C $work rev-parse HEAD)"
 }
 
+@test 'update: an annex !atpull hook runs without an atpull ice' {
+  upd_fixture tst---updannex updannex
+  command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updannex/._zinit
+  upd_push_commit updannex
+  update_with_annex() {
+    annex_hook() { print 'annex hook ran' }; annex_help() { : }
+    @zinit-register-annex zinit-annex-test hook:\!atpull-10 annex_hook annex_help
+    zinit update tst/updannex
+  }
+  run update_with_annex
+  assert $state equals 0
+  assert "$output" contains 'annex hook ran'
+}
+
 @test 'update --all: up-to-date plugin prints "already up to date" after its header' {
   upd_fixture tst---updsame updsame
   run zinit update --all
