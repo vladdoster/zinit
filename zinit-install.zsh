@@ -87,7 +87,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     } elif { ! .zinit-download-file-stdout $URL 0 1 2>/dev/null > $tmpfile } {
         # retry
         command rm -f $tmpfile
-        .zinit-download-file-stdout $URL 1 1 2>/dev/null >1 $tmpfile
+        .zinit-download-file-stdout $URL 1 1 2>/dev/null > $tmpfile
     }
 
     # load json from file
@@ -721,6 +721,10 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         wget_auth=( --header="Authorization: Bearer $gh_token" )
     }
 
+    # curl 8.14, which macOS ships, exits 0 on a failed download when --retry is set.
+    local -a curl_retry=( --retry 2 --retry-delay 1 )
+    [[ "$(command curl --version 2>/dev/null)" = 'curl 8.14.'* ]] && curl_retry=()
+
     # Return file directly for file:// urls, wget doesn't support this schema
     if [[ "$url" =~ ^file:// ]] {
         local filepath=${url##file://}
@@ -737,9 +741,9 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
 
         if (( ${+commands[curl]} )); then
             if [[ -n $progress ]]; then
-                command curl --retry 2 --retry-delay 1 "${curl_auth[@]}" --progress-bar -fSL "$url" 2> >(.zinit-single-line >&2) || return 1
+                command curl "${curl_retry[@]}" "${curl_auth[@]}" --progress-bar -fSL "$url" 2> >(.zinit-single-line >&2) || return 1
             else
-                command curl --retry 2 --retry-delay 1 "${curl_auth[@]}" -fsSL "$url" || return 1
+                command curl "${curl_retry[@]}" "${curl_auth[@]}" -fsSL "$url" || return 1
             fi
         elif (( ${+commands[wget]} )); then
             command wget --tries=3 "${wget_auth[@]}" ${${progress:--q}:#1} "$url" -O - || return 1
@@ -756,9 +760,9 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     } else {
         if type curl 2>/dev/null 1>&2; then
             if [[ -n $progress ]]; then
-                command curl --retry 2 --retry-delay 1 "${curl_auth[@]}" --progress-bar -fSL "$url" 2> >(.zinit-single-line >&2) || return 1
+                command curl "${curl_retry[@]}" "${curl_auth[@]}" --progress-bar -fSL "$url" 2> >(.zinit-single-line >&2) || return 1
             else
-                command curl --retry 2 --retry-delay 1 "${curl_auth[@]}" -fsSL "$url" || return 1
+                command curl "${curl_retry[@]}" "${curl_auth[@]}" -fsSL "$url" || return 1
             fi
         elif type wget 2>/dev/null 1>&2; then
             command wget --tries=3 "${wget_auth[@]}" ${${progress:--q}:#1} "$url" -O - || return 1
@@ -1097,11 +1101,14 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                         # Print after the hooks: a reset hook runs before the download.
                         (( !OPTS[opt_-q,--quiet] )) && +zi-log "{m} Downloading {url}$url{rst}"
                         # curl and wget retry on their own. A second call here only repeats the error.
-                        if { ! .zinit-download-file-stdout "$url" 0 $(( !OPTS[opt_-q,--quiet] )) >! "$dirname/$filename" } {
-                            command rm -f "$dirname/$filename"
+                        # A failed update must keep the copy that works.
+                        local part="$dirname/.$filename.part"
+                        if { ! .zinit-download-file-stdout "$url" 0 $(( !OPTS[opt_-q,--quiet] )) >! "$part" } {
+                            command rm -f "$part"
                             +zi-log "{e} Failed to download {url}$url{rst}"
                             return 4
                         }
+                        command mv -f "$part" "$dirname/$filename"
                     }
                     return $ZINIT[annex-multi-flag:pull-active]
                 }
@@ -1456,8 +1463,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     do
       if [[ $line == *$zero* ]]; then
         # cURL doesn't add a newline to progress bars
-        # print -nr -- "${r}${(l:COLUMNS:: :):-}${r}${line##*${zero}}"
-        print -nr -- "${r}${(l:COLUMNS:: :):-}${r}${line%${zero}}"
+        print -nr -- "${r}${(l:COLUMNS:: :):-}${r}${line//${zero}}"
       else
         print -nr -- "${r}${(l:COLUMNS:: :):-}${r}${${line//[${r}${n}]/}%\%*}${${(M)line%\%}:+%}"
       fi

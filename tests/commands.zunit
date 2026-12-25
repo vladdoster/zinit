@@ -187,9 +187,13 @@
   run snippet_path
   assert $output contains 'tool3'
   run zinit snippet $base/missing.zsh
-  kill $srv_pid 2>/dev/null
   assert $state not_equal_to 0
   assert "$(command find $ZINIT[SNIPPETS_DIR] -path '*missing*')" is_empty
+  # A failed update keeps the copy that is already there.
+  kill $srv_pid 2>/dev/null
+  run zinit update $base/snip3.zsh
+  assert $state not_equal_to 0
+  assert "$(<$(command find $ZINIT[SNIPPETS_DIR] -name snip3.zsh -type f | head -n1))" same_as '# v2'
 }
 
 @test 'creinstall: links tagged files, keeps the name of a linked file' {
