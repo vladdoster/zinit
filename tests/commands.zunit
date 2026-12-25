@@ -1447,6 +1447,7 @@
   local -a rows=( ${(M)${(f)clean}:#*tst/tbl*} )
   assert ${#rows} equals 2
   assert "$clean" contains '[+-]'
+  assert "$clean" does_not_contain 'mark='
   # the plugin ids hold escape codes, and the completion names start with the first underscore
   assert ${rows[1][(i)_]} equals ${rows[2][(i)_]}
   assert "${(M)${(f)clean}:#* }" is_empty

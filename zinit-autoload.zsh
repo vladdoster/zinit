@@ -1954,7 +1954,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 fi
             done
 
-            local mark
+            local mark=
             if [[ "$all_installed" -eq "${#completions[@]}" ]]; then
                 mark="${ZINIT[col-p]}[-]${ZINIT[col-rst]} "
             elif [[ "$all_installed" -eq "0" ]]; then
