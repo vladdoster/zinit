@@ -822,3 +822,24 @@
   # Without the reload in the summary, the two times differ by the 1.2 seconds or more.
   assert $(( elapsed - ${match[1]:-0} < 1 )) equals 1
 }
+
+@test 'cdclear, cdreplay, unload, light: the long options act like -q and -b' {
+  local dir="$ZINIT[PLUGINS_DIR]/tst---longopt"
+  command mkdir -p $dir
+  print 'bindkey "^Xl" beep' > $dir/longopt.plugin.zsh
+  run zinit cdclear --quiet
+  assert $state equals 0
+  assert "$output" is_empty
+  replay_quiet() { autoload -Uz compinit; compinit -C -d $zi_test_dir/zcd-longopt; zicompdef _gnu_generic longopt-cmd; zinit cdreplay --quiet }
+  run replay_quiet
+  assert $state equals 0
+  assert "$output" is_empty
+  unload_quiet() { zinit load tst/longopt &>/dev/null; zinit unload --quiet tst/longopt }
+  run unload_quiet
+  assert $state equals 0
+  assert "$output" is_empty
+  light_bindkeys() { zinit light --bindkeys tst/longopt; print -r -- "$ZINIT[BINDKEYS__tst/longopt]" }
+  run light_bindkeys
+  assert $state equals 0
+  assert "$output" contains 'beep'
+}

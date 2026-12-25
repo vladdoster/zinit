@@ -2777,7 +2777,7 @@ zinit() {
         creinstall    "--help|--quiet|--silent|-Q|-h|-q"
         delete      "--all|--clean|--help|--quiet|--yes|-a|-c|-h|-q|-y"
         env-whitelist "--help|--verbose|-h|-v"
-        light         "--help|-b|-h"
+        light         "--bindkeys|--help|-b|-h"
         load          "--help|-h"
         snippet       "--command|--force|--help|-f|-h|-x"
         times         "--all|--help|--moments|--seconds|-a|-h|-m|-s"
@@ -2811,10 +2811,10 @@ zinit() {
             # Classic syntax -> simulate a call through the for-syntax.
             () {
                 builtin setopt localoptions extendedglob
-                : ${@[@]//(#b)([ $'\t']##|(#s))(-b|--command|-f|--force|-x)([ $'\t']##|(#e))/${OPTS[${match[2]}]::=1}}
+                : ${@[@]//(#b)([ $'\t']##|(#s))(-b|--bindkeys|--command|-f|--force|-x)([ $'\t']##|(#e))/${OPTS[${match[2]}]::=1}}
             } "$@"
-            builtin set -- "${@[@]:#(-b|--command|-f|--force|-x)}"
-            [[ $1 = light && -z ${OPTS[(I)-b]} ]] && ICE[light-mode]=
+            builtin set -- "${@[@]:#(-b|--bindkeys|--command|-f|--force|-x)}"
+            [[ $1 = light && -z ${OPTS[(I)(-b|--bindkeys)]} ]] && ICE[light-mode]=
             [[ $1 = snippet ]] && ICE[is-snippet]= || ___is_snippet=-1
             local ___subcmd=$1
             shift
@@ -3012,7 +3012,7 @@ zinit() {
                         local -a ___opt
                         (( ___is_snippet > 0 )) && \
                             ___opt=( ${OPTS[opt_-f,--force]:+-f} ${OPTS[opt_-x,--command]:+--command} ) || \
-                            ___opt=( ${${ICE[light-mode]+light}:-${OPTS[(I)-b]:+light-b}} )
+                            ___opt=( ${${ICE[light-mode]+light}:-${OPTS[(I)(-b|--bindkeys)]:+light-b}} )
 
                         .zinit-load-object ${${${(M)___is_snippet:#1}:+snippet}:-plugin} $___id $___opt
                         integer ___last_retval=$?
@@ -3071,10 +3071,10 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
            .zinit-ice "$@"
            ;;
        (cdreplay)
-           .zinit-compdef-replay "$2"; ___retval=$?
+           .zinit-compdef-replay "${OPTS[opt_-q,--quiet]:+-q}"; ___retval=$?
            ;;
        (cdclear)
-           .zinit-compdef-clear "$2"
+           .zinit-compdef-clear "${OPTS[opt_-q,--quiet]:+-q}"
            ;;
        ((add-|)fpath)
            .zinit-add-fpath "${@[2-correct,-1]}"
@@ -3129,13 +3129,14 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     ;;
                 (unload)
                     (( ${+functions[.zinit-unload]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-autoload.zsh" || return 1
-                    if [[ -z $2 && -z $3 ]]; then
+                    # The option table above already set OPTS, so only the plugin words remain.
+                    local -a ___uargs=( ${@[2,-1]:#-*} )
+                    if [[ -z ${___uargs[1]} ]]; then
                         +zi-log "{e} Argument needed, try: {cmd}zinit help{rst}"; ___retval=1
                     else
-                        [[ $2 = -q ]] && { 5=-q; shift; }
                         # Unload given plugin. Cloned directory remains intact
                         # so as are completions.
-                        .zinit-unload "${2%%(///|//|/)}" "${${3:#-q}%%(///|//|/)}" "${${(M)4:#-q}:-${(M)3:#-q}}"; ___retval=$?
+                        .zinit-unload "${___uargs[1]%%(///|//|/)}" "${___uargs[2]%%(///|//|/)}" "${OPTS[opt_-q,--quiet]:+-q}"; ___retval=$?
                     fi
                     ;;
                  (bindkeys)
