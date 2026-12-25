@@ -1734,11 +1734,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 } # ]]]
 # FUNCTION: .zinit-list-snippets [[[
 .zinit-list-snippets() {
-    (( ${+commands[tree]} )) || {
-        builtin print "${ZINIT[col-error]}No \`tree' program, it is required by the subcommand \`ls\'${ZINIT[col-rst]}"
-        builtin print "Download from: http://mama.indstate.edu/users/ice/tree/"
-        builtin print "It is also available probably in all distributions and Homebrew, as package \`tree'"
-    }
+    [[ $ZINIT[LIST_COMMAND] = 'ls -R' ]] && \
+        +zi-log "{i} Install {cmd}eza{rst} or {cmd}tree{rst} to see the snippets as a tree"
     (
         setopt localoptions extendedglob nokshglob noksharrays
         builtin cd -q "${ZINIT[SNIPPETS_DIR]}"

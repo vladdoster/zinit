@@ -98,7 +98,7 @@ if [[ -z ${ZINIT[LIST_COMMAND]} ]]; then
     elif (( ${+commands[tree]} )); then
         ZINIT[LIST_COMMAND]='tree -L 3 -C --charset utf-8'
     else
-        ZINIT[LIST_COMMAND]='ls --tree'
+        ZINIT[LIST_COMMAND]='ls -R'
     fi
 fi
 
