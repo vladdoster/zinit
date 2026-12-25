@@ -2654,8 +2654,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 alias "$nv_arr1" &> /dev/null && unalias -s -- "$nv_arr1"
                 alias -s -- "${nv_arr1}=${nv_arr2}"
             else
-                (( quiet )) || alias "$nv_arr1" &> /dev/null && {
-                    +zi-log "{m} Removing {info}suffix{rst} alias ${nv_arr1}"
+                alias "$nv_arr1" &> /dev/null && {
+                    (( quiet )) || +zi-log "{m} Removing {info}suffix{rst} alias ${nv_arr1}"
                     unalias -s -- "$nv_arr1"
                 }
             fi
@@ -2665,8 +2665,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 alias "$nv_arr1" &> /dev/null && unalias -g -- "$nv_arr1"
                 alias -g -- "${nv_arr1}=${nv_arr2}"
             else
-                (( quiet )) || alias "$nv_arr1" &> /dev/null && {
-                    +zi-log "{m} Removing {info}global{rst} alias ${nv_arr1}"
+                alias "$nv_arr1" &> /dev/null && {
+                    (( quiet )) || +zi-log "{m} Removing {info}global{rst} alias ${nv_arr1}"
                     unalias -- "${(q)nv_arr1}"
                 }
             fi
@@ -2676,8 +2676,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 alias "$nv_arr1" &> /dev/null && unalias -- "$nv_arr1"
                 alias -- "${nv_arr1}=${nv_arr2}"
             else
-                (( quiet )) || alias "$nv_arr1" &> /dev/null && {
-                    +zi-log "{m} Removing alias ${nv_arr1}"
+                alias "$nv_arr1" &> /dev/null && {
+                    (( quiet )) || +zi-log "{m} Removing alias ${nv_arr1}"
                     unalias -- "$nv_arr1"
                 }
             fi
