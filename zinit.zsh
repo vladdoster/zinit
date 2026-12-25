@@ -3261,7 +3261,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                 (debug)
                     shift;
                     (( ${+functions[+zinit-debug]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-additional.zsh"
-                    +zinit-debug $@
+                    +zinit-debug $@; ___retval=$?
                     ;;
 
                 (cdlist)

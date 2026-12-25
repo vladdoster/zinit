@@ -479,6 +479,8 @@
   assert $state equals 3
   run zinit run tst/nosuch true
   assert $state equals 1
+  run zinit debug nosuch
+  assert $state equals 1
   for cmd in compile uncompile delete edit recall module; do
     run zinit $cmd
     assert $state equals 1
