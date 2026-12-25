@@ -368,6 +368,22 @@
   assert "$output" does_not_contain 'stray-file'
 }
 
+@test 'update, delete: remove the links of deleted completions' {
+  local pdir=$ZINIT[PLUGINS_DIR]/tst---deadcomp cdir=$ZINIT[COMPLETIONS_DIR]
+  upd_fixture tst---deadcomp deadcomp
+  upd_push_commit deadcomp
+  command mkdir -p $pdir/._zinit
+  print '#compdef deadcomp' | tee $pdir/_deadold > $pdir/_deadnew
+  command ln -s $pdir/_deadold $pdir/_deadnew $cdir
+  print -r -- 'command rm -f _deadold' > $pdir/._zinit/atpull
+  run zinit update tst/deadcomp
+  assert $state equals 0
+  assert "$(command ls $cdir)" does_not_contain '_deadold'
+  assert $cdir/_deadnew is_link
+  run zinit delete --yes tst/deadcomp
+  assert "$(command ls $cdir)" does_not_contain '_deadnew'
+}
+
 @test 'update: links a completion that the atpull ice adds' {
   local pdir=$ZINIT[PLUGINS_DIR]/tst---updcomp
   upd_fixture tst---updcomp updcomp
