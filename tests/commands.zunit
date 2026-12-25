@@ -931,14 +931,21 @@
 @test 'add-fpath, fpath: append the plugin directory, -f and --front put it first' {
   cmd_fixture fp
   show_fpath() {
-    zinit add-fpath tst/fp; print -r -- "last=$fpath[-1]"
-    zinit fpath -f tst/fp sub; print -r -- "first=$fpath[1]"
-    zinit fpath --front tst/fp; print -r -- "front=$fpath[1]"
+    local cmd flag
+    for cmd in add-fpath fpath; do
+      zinit $cmd tst/fp $cmd; print -r -- "last=$fpath[-1]"
+      for flag in -f --front; do
+        zinit $cmd $flag tst/fp $cmd$flag; print -r -- "first=$fpath[1]"
+      done
+    done
   }
   run show_fpath
-  assert "$output" contains "last=$ZINIT[PLUGINS_DIR]/tst---fp"
-  assert "$output" contains "first=$ZINIT[PLUGINS_DIR]/tst---fp/sub"
-  assert "$output" contains "front=$ZINIT[PLUGINS_DIR]/tst---fp"
+  local dir="$ZINIT[PLUGINS_DIR]/tst---fp" cmd
+  for cmd in add-fpath fpath; do
+    assert "$output" contains "last=$dir/$cmd"
+    assert "$output" contains "first=$dir/$cmd-f"
+    assert "$output" contains "first=$dir/$cmd--front"
+  done
 }
 
 @test 'bindkeys: lists the keys that a loaded plugin bound' {
@@ -1276,9 +1283,12 @@
   # The completion system sets nullglob. The stubs print what a function passes to it.
   builtin setopt localoptions nullglob
   local fn
-  for fn in _arguments _describe _message _alternative _call_function compadd; do
+  for fn in _describe _message _alternative _call_function compadd; do
     functions[$fn]='builtin print -r -- "$@"'
   done
+  # With -C, _arguments sets the state of its caller. The stub takes it from zi_state and zi_line.
+  local zi_state zi_line
+  _arguments() { builtin print -r -- "$@"; if [[ $1 = -C ]]; then state=$zi_state; line=( $zi_line ); fi }
   _wanted() { builtin print -r -- "$@" ${(P)@[-1]} }
   builtin source $ZINIT[BIN_DIR]/_zinit >/dev/null
   local -A offers=(
@@ -1322,4 +1332,57 @@
   assert "$(__zinit_list_aliases)" same_as 'ls list uninstall delete'
   __zinit_completion_caching_policy $ZINIT[BIN_DIR]/_zinit
   assert $? equals 0
+  assert "$(_zinit_debug_cmds)" contains '_zinit_debug_commands'
+  assert "$(_zinit)" contains '--help'
+  zi_state=cmds
+  assert "$(_zinit)" contains 'zinit commands'
+  zi_state=args zi_line=self-update
+  assert "$(_zinit)" contains '_zinit_self_update'
+}
+
+@test 'creinstall: --quiet, --silent and --help act like -q, -Q and -h' {
+  cmd_fixture crl
+  run zinit creinstall --silent tst/crl
+  assert $state equals 0
+  assert "$output" is_empty
+  assert $ZINIT[COMPLETIONS_DIR]/_crl-cmd is_link
+  run zinit creinstall --quiet tst/crl
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" does_not_contain 'Linking'
+  assert "$(strip_ansi "$output")" contains 'Installed 1 completion'
+  run zinit creinstall --help
+  assert $state equals 1
+  assert "$output" contains 'HELP FOR'
+}
+
+@test 'snippet: --force copies the file again, --command adds it to PATH' {
+  local src="$zi_test_dir/snip-long.zsh"
+  snippet_copy() { command find $ZINIT[SNIPPETS_DIR] -name snip-long.zsh -type f | head -n1 }
+  builtin print -r '# v1' >| $src
+  run zinit snippet $src
+  assert $state equals 0
+  builtin print -r '# v2' >| $src
+  run zinit snippet $src
+  assert "$(<$(snippet_copy))" same_as '# v1'
+  run zinit snippet --force $src
+  assert $state equals 0
+  assert "$(<$(snippet_copy))" same_as '# v2'
+  builtin print -r '#!/bin/sh' >| $zi_test_dir/tool-long
+  snippet_path() { zinit snippet --command $zi_test_dir/tool-long &>/dev/null; builtin print -r -- "${(M)path:#*tool-long*}" }
+  run snippet_path
+  assert "$output" contains 'tool-long'
+}
+
+@test 'srv: next, quit, restart and stop need a shell that runs the service' {
+  command mkdir -p $ZINIT[SERVICES_DIR]
+  [[ -p $ZINIT[SERVICES_DIR]/idle2.fifo ]] || command mkfifo $ZINIT[SERVICES_DIR]/idle2.fifo
+  local cmd
+  for cmd in next quit restart stop; do
+    run zinit srv idle2 $cmd
+    assert $state equals 1
+    assert "$output" contains 'No shell runs the service'
+  done
+  run zinit srv idle2 bogus
+  assert $state equals 1
+  assert "$output" contains 'Unknown service command'
 }
