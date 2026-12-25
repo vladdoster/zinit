@@ -3521,6 +3521,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     .zinit-self-update
     OPTS[opt_-q,--quiet]=$_saved_quiet
 
+    # A pager for each long log stops the run until the user quits it.
+    OPTS[opt_-n,--no-pager]=1
+
     local file
     integer sum el update_rc
     for file ( "" -side -install -autoload ) {

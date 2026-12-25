@@ -532,6 +532,16 @@
   assert "$output" contains 'has no release asset for Darwin'
 }
 
+@test 'update --all: prints a log without the pager' {
+  less() { command cat > /dev/null; builtin print -- 'PAGER-INVOKED' }
+  upd_fixture tst---updpager updpager
+  upd_push_commit updpager
+  run zinit update --all --plugins
+  command rm -rf $ZINIT[PLUGINS_DIR]/tst---updpager
+  assert "$output" contains 'feat: second commit'
+  assert "$output" does_not_contain 'PAGER-INVOKED'
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit

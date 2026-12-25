@@ -960,7 +960,7 @@ zinit uncompile [options] PLUGIN
 
 To update Zinit issue `zinit self-update` in the command line. The changelog is shown in a pager – pass `-n`/`--no-pager` to print it to the terminal instead, or `-q`/`--quiet` to skip it.
 
-To update all plugins and snippets, issue `zinit update`. This runs a quiet `zinit self-update` first. If you wish to update only a single plugin/snippet instead
+To update all plugins and snippets, issue `zinit update`. This runs a quiet `zinit self-update` first. It prints the commit logs without a pager. If you wish to update only a single plugin/snippet instead
 issue `zinit update NAME_OF_PLUGIN`. A list of commits will be shown:
 
 <p align="center">
