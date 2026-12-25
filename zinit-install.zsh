@@ -7,7 +7,7 @@ ZINIT[aliases-install]=${options[aliases]}
 builtin setopt noaliases
 
 builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
-    builtin print -P "${ZINIT[col-error]}ERROR:%f%b Couldn't find ${ZINIT[col-obj]}zinit-side.zsh%f%b."
+    +zi-log "{e} Failed to find {file}zinit-side.zsh{rst}"
     return 1
 }
 
@@ -75,10 +75,6 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     # Consume (i.e., delete) the ver ice to avoid being consumed again at git-clone time
     [[ -n "$ver" ]] && unset 'ICE[ver]'
 
-    local pro_sep="{rst}, {profile}" epro_sep="{error}, {profile}" \
-        tool_sep="{rst}, {cmd}" \
-        lhi_hl="{lhi}" profile_hl="{profile}"
-
     trap "rmdir ${(qqq)local_path} 2>/dev/null; return 1" INT TERM QUIT HUP
     trap "rmdir ${(qqq)local_path} 2>/dev/null" EXIT
 
@@ -104,8 +100,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     [[ -n "$localpkg" ]] && pkgname="{pid}$pkgname{rst} {note}[$tmpfile]{rst}"
 
     if [[ -z $pkgjson ]] {
-        +zi-log "{error}❌ Error: the package {hi}${pkgname}" \
-                       "{error}couldn't be found.{rst}"
+        +zi-log "{e} Package {hi}${pkgname}{rst} not found"
         return 1
     }
 
@@ -121,9 +116,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     # Check if user requested an unknown profile
     if ! (( ${profiles[(I)${profile}]} )) {
         # Assumption: the default profile is the first in the table (-> different color).
-        +zi-log "{u-warn}Error{b-warn}:{error} the profile {apo}\`{hi}$profile{apo}\`" \
-            "{error}couldn't be found, aborting. Available profiles are:" \
-            "{lhi}${(pj:$epro_sep:)profiles[@]}{error}.{rst}"
+        +zi-log "{e} Profile {profile}$profile{rst} not found. Available: ${(j:, :)profiles}"
         return 1
     }
     local json_profile="${json_ices}[\"${profile}\"]"
@@ -131,7 +124,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     local -A metadata
     .zinit-json-to-array "$pkgjson" "$json_meta" metadata
     if [[ "$?" -ne 0 || -z "$metadata" ]] {
-        +zi-log '{error}❌ ERROR: Failed to retrieve metadata from package.json'
+        +zi-log "{e} Failed to read metadata from {file}package.json{rst}"
         return 1
     }
 
@@ -161,17 +154,10 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         eval "ICE[id-as]=\"${ICE[id-as]//(#m)[\"\\]/${map[$MATCH]}}\""
     }
 
-    +zi-log "{info3}Package{ehi}:{rst} ${pkgname}. Selected" \
-        "profile{ehi}:{rst} {hi}$profile{rst}. Available" \
-        "profiles:${${${(M)profile:#default}:+$lhi_hl}:-$profile_hl}" \
-        "${(pj:$pro_sep:)profiles[@]}{rst}."
+    +zi-log "{m} Package {hi}${pkgname}{rst} with profile {profile}$profile{rst}. Available: ${(j:, :)profiles}"
 
     if [[ $profile != *bgn* && -n ${(M)profiles[@]:#*bgn*} ]] {
-        +zi-log "{note}Note:{rst} The {apo}\`{profile}bgn{glob}*{apo}\`{rst}" \
-            "profiles (if any are available) are the recommended ones (the reason" \
-            "is that they expose the binaries provided by the package without" \
-            "altering (i.e.: {slight}cluttering{rst}{…}) the {var}\$PATH{rst}" \
-            "environment variable)."
+        +zi-log "{m} Prefer a {profile}bgn*{rst} profile. It exposes the binaries without changing {var}\$PATH{rst}"
     }
 
     local required
@@ -183,56 +169,34 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
             ]]; then
                 local -A namemap
                 namemap=( bgn bin-gem-node dl patch-dl monitor readurl )
-                +zi-log -n "{u-warn}ERROR{b-warn}: {error}the "
-                if [[ -z ${(MS)ICE[requires]##(\;|(#s))$required(\;|(#e))} ]]; then
-                    +zi-log -n "{error}requested profile {apo}\`{hi}$profile{apo}\`{error} "
-                else
-                    +zi-log -n "{error}package {pid}$pkg{error} "
-                fi
-                +zi-log '{error}requires the {apo}`{annex}'${namemap[$required]}'{apo}`' \
-                    "{error}annex, which is currently not installed." \
-                    "{nl}{nl}If you'd like to install it, you can visit its homepage:" \
-                    "{nl}– {url}https://github.com/zdharma-continuum/zinit-annex-${(L)namemap[$required]}{rst}" \
-                    "{nl}for instructions."
+                local subject="Package {pid}$pkg{rst}"
+                [[ -z ${(MS)ICE[requires]##(\;|(#s))$required(\;|(#e))} ]] && subject="Profile {profile}$profile{rst}"
+                +zi-log "{e} $subject requires the {annex}zinit-annex-${namemap[$required]}{rst} annex." \
+                    "Get it from {url}https://github.com/zdharma-continuum/zinit-annex-${(L)namemap[$required]}{rst}"
                 (( ${#profiles[@]:#$profile} > 0 )) && \
-                    +zi-log "{nl}Other available profiles are:" \
-"{profile}${(pj:$pro_sep:)${profiles[@]:#$profile}}{rst}."
+                    +zi-log "{m} Other profiles: ${(j:, :)${profiles[@]:#$profile}}"
 
                 return 1
             fi
         else
             if ! command -v $required &>/dev/null; then
-                +zi-log -n "{u-warn}ERROR{b-warn}: {error}the "
-                if [[ -n ${(MS)ICE[requires]##(\;|(#s))$required(\;|(#e))} ]]; then
-                    +zi-log -n "{error}requested profile {apo}\`{hi}$profile{apo}\`{error} "
-                else
-                    +zi-log -n "{error}package {pid}$pkg{error} "
-                fi
-                +zi-log '{error}requires a {apo}`{cmd}'$required'{apo}`{error}' \
-                    "command to be available in {var}\$PATH{error}.{rst}" \
-                    "{nl}{error}The package cannot be installed unless the" \
-                    "command will be available."
+                local subject="Package {pid}$pkg{rst}"
+                [[ -n ${(MS)ICE[requires]##(\;|(#s))$required(\;|(#e))} ]] && subject="Profile {profile}$profile{rst}"
+                +zi-log "{e} $subject requires {cmd}$required{rst} in {var}\$PATH{rst}. Install it first"
                 (( ${#profiles[@]:#$profile} > 0 )) && \
-                    +zi-log "{nl}Other available profiles are:" \
-                        "{profile}${(pj:$pro_sep:)${profiles[@]:#$profile}}{rst}."
+                    +zi-log "{m} Other profiles: ${(j:, :)${profiles[@]:#$profile}}"
                 return 1
             fi
         fi
     }
 
     if [[ -n ${ICE[dl]} && -z ${(k)ZINIT_EXTS[(r)<-> z-annex-data: zinit-annex-patch-dl *]} ]] {
-        +zi-log "{nl}{u-warn}WARNING{b-warn}:{rst} the profile uses" \
-            "{ice}dl''{rst} ice however there's currently no {annex}zinit-annex-patch-dl{rst}" \
-            "annex loaded, which provides it."
-        +zi-log "The ice will be inactive, i.e.: no additional" \
-            "files will become downloaded (the ice downloads the given URLs)." \
-            "The package should still work, as it doesn't indicate to" \
-            "{u}{slight}require{rst} the annex."
-        +zi-log "{nl}You can download the" \
-            "annex from its homepage at {url}https://github.com/zdharma-continuum/zinit-annex-patch-dl{rst}."
+        +zi-log "{w} Profile uses the {ice}dl{rst} ice, but {annex}zinit-annex-patch-dl{rst} is not loaded." \
+            "Its extra files will not be downloaded"
+        +zi-log "{m} Get the annex from {url}https://github.com/zdharma-continuum/zinit-annex-patch-dl{rst}"
     }
 
-    [[ -n ${message} ]] && +zi-log "{info}${message}{rst}"
+    [[ -n ${message} ]] && +zi-log "{m} ${message}"
 
     if (( ${+ICE[is-snippet]} )) {
         reply=( "" "$url" )
@@ -250,20 +214,17 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
             local fname="${${URL%%\?*}:t}"
 
             command mkdir -p $dir || {
-                +zi-log "{u-warn}Error{b-warn}:{error} Couldn't create directory:" \
-                    "{dir}$dir{error}, aborting.{rst}"
+                +zi-log "{e} Failed to create {dir}$dir{rst}"
                 return 1
             }
             builtin cd -q $dir || return 1
 
-            +zi-log "Downloading tarball for {pid}$plugin{rst}{…}"
+            +zi-log "{m} Downloading tarball for {pid}$plugin{rst}"
 
             if { ! .zinit-download-file-stdout "$URL" 0 1 >! "$fname" } {
                 if { ! .zinit-download-file-stdout "$URL" 1 1 >! "$fname" } {
                     command rm -f "$fname"
-                    +zi-log "Download of the file {apo}\`{file}$fname{apo}\`{rst}" \
-                        "failed. No available download tool? One of:" \
-                        "{cmd}${(pj:$tool_sep:)${=:-curl wget lftp lynx}}{rst}."
+                    +zi-log "{e} Failed to download {file}$fname{rst}. Install one of: curl, wget, lftp, lynx"
 
                     return 1
                 }
@@ -305,8 +266,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         local_path tpe=$4 update=$5 version=$6
 
     if .zinit-get-object-path plugin "$id_as" && [[ -z $update ]] {
-        +zi-log "{u-warn}ERROR{b-warn}:{error} A plugin named {pid}$id_as{error}" \
-                "already exists, aborting."
+        +zi-log "{e} Plugin {pid}$id_as{rst} already exists"
         return 1
     }
     local_path=$REPLY
@@ -334,8 +294,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     local -a arr
 
     if [[ $user = _local ]]; then
-        builtin print "Warning: no local plugin \`$plugin\'."
-        builtin print "(should be located at: $local_path)"
+        +zi-log "{e} No local plugin {pid}$plugin{rst}. Expected at {dir}$local_path{rst}"
         return 1
     fi
 
@@ -384,8 +343,8 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                     }
                     if [[ $count -eq 1 && -n $version && -n $old_version ]] {
                         [[ $old_version != "$version" ]] && \
-                            builtin print -r -- "  $old_version -> $version" || \
-                            builtin print -r -- "  reinstalling $version"
+                            +zi-log "{m} Version {version}$old_version{rst} -> {version}$version{rst}" || \
+                            +zi-log "{m} Reinstalling {version}$version{rst}"
                     }
                     (( !OPTS[opt_-q,--quiet] )) && +zi-log "{m} Downloading {url}$url{rst}"
                     # curl and wget retry on their own. A second call here only repeats the error.
@@ -462,21 +421,21 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                         :zinit-git-clone
                         integer retval=$?
                         if (( retval )) {
-                            builtin print -Pr -- "$ZINIT[col-error]Clone failed (code: $ZINIT[col-obj]$retval$ZINIT[col-error]).%f%b"
+                            +zi-log "{e} Clone failed with code {num}$retval{rst}"
                             return 1
                         }
                     } elif (( pipestatus[1] )) {
-                        builtin print -Pr -- "$ZINIT[col-error]Clone failed (code: $ZINIT[col-obj]$pipestatus[1]$ZINIT[col-error]).%f%b"
+                        +zi-log "{e} Clone failed with code {num}$pipestatus[1]{rst}"
                         return 1
                     }
                     ;;
                 (*)
-                    builtin print -Pr "${ZINIT[col-error]}Unknown protocol:%f%b ${ICE[proto]}. Expected one of: git, http, https, ssh, ftp, ftps, rsync."
+                    +zi-log "{e} Unknown protocol {obj}${ICE[proto]}{rst}. Use one of: git, http, https, ssh, ftp, ftps, rsync"
                     return 1
             esac
 
             if [[ -n ${ICE[ver]} ]] && ! command git -C "$local_path" checkout -q "${ICE[ver]}"; then
-                builtin print -Pr -- "$ZINIT[col-error]Cannot check out $ZINIT[col-obj]${ICE[ver]}$ZINIT[col-error] (ver ice).%f%b"
+                +zi-log "{e} Failed to check out {version}${ICE[ver]}{rst} from the {ice}ver{rst} ice"
                 return 1
             fi
         }
@@ -759,9 +718,8 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         elif (( ${+commands[lynx]} )); then
             command lynx -source "$url" || return 1
         else
-            +zi-log "{u-warn}ERROR{b-warn}:{rst}No download tool detected" \
-                "(one of: {cmd}curl{rst}, {cmd}wget{rst}, {cmd}lftp{rst}," \
-                "{cmd}lynx{rst})."
+            +zi-log "{e} No download tool found. Install one of:" \
+                "{cmd}curl{rst}, {cmd}wget{rst}, {cmd}lftp{rst}, {cmd}lynx{rst}"
             return 2
         fi
     } else {
@@ -888,8 +846,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     fi
 
     (( ${+commands[svn]} )) || \
-        builtin print -Pr -- "${ZINIT[col-error]}Warning:%f%b Subversion not found" \
-            ", please install it to use \`${ZINIT[col-obj]}svn%f%b' ice."
+        +zi-log "{w} {cmd}svn{rst} not found. Install Subversion to use the {ice}svn{rst} ice"
 
     if [[ "$update" = "-t" ]]; then
         (
@@ -928,13 +885,13 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     typeset -a commands
     commands=( ${(k)_comps[(Re)$f]} )
 
-    [[ "${#commands}" -gt 0 ]] && (( quiet == 0 )) && builtin print -Prn "Forgetting commands completed by \`${ZINIT[col-obj]}$f%f%b': "
+    [[ "${#commands}" -gt 0 ]] && (( quiet == 0 )) && +zi-log -n "{m} Forgetting commands completed by {obj}$f{rst}: "
 
     local k
     integer first=1
     for k ( $commands ) {
         unset "_comps[$k]"
-        (( quiet )) || builtin print -Prn -- "${${first:#1}:+, }${ZINIT[col-info]}$k%f%b"
+        (( quiet )) || +zi-log -n "${${first:#1}:+, }{info}$k{rst}"
         first=0
     }
     (( quiet || first )) || builtin print
@@ -1088,7 +1045,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                             () {
                                 builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
                                 zcompile -U "${list[1]}" &>/dev/null || \
-                                    +zi-log "{u-warn}Warning{b-warn}:{rst} couldn't compile {apo}\`{file}${list[1]}{apo}\`{rst}."
+                                    +zi-log "{w} Failed to compile {file}${list[1]}{rst}"
                             }
                         }
                     fi
@@ -1116,7 +1073,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                     local -a matched
                     matched=( $local_dir/$dirname/$filename(DNms-$secs) )
                     if (( ${#matched} )) {
-                        (( !OPTS[opt_-q,--quiet] )) && builtin print -r -- "  already up to date"
+                        (( !OPTS[opt_-q,--quiet] )) && +zi-log "{m} Already up to date"
                         # Empty-update return-short path – it also decides the
                         # pull-active flag after the return from this sub-shell
                         (( ${+ICE[run-atpull]} || OPTS[opt_-u,--urge] )) && skip_dl=1 || return 0
@@ -1188,9 +1145,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                     () {
                         builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
                         if ! zcompile -U "$file_path" 2>/dev/null; then
-                            builtin print -r "Couldn't compile \`${file_path:t}', it MIGHT be wrongly downloaded"
-                            builtin print -r "(snippet URL points to a directory instead of a file?"
-                            builtin print -r "to download directory, use preceding: zinit ice svn)."
+                            +zi-log "{w} Failed to compile {file}${file_path:t}{rst}. If the URL is a directory, use the {ice}svn{rst} ice"
                             retval=4
                         fi
                     }
@@ -1275,8 +1230,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
             local pfx=$local_dir/$dirname/._zinit
             .zinit-store-ices "$pfx" ICE url_rsvd "" "$save_url" "${+ICE[svn]}"
         } elif [[ -n $id_as ]] {
-            +zi-log "{u-warn}Warning{b-warn}:{rst} the snippet {url}$id_as{rst} isn't" \
-                "fully downloaded – you should remove it with {apo}\`{cmd}zinit delete $id_as{apo}\`{rst}."
+            +zi-log "{w} Snippet {url}$id_as{rst} is not fully downloaded. Run {cmd}zinit delete $id_as{rst}"
         }
 
         # Empty update short-path
@@ -1453,9 +1407,8 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     if (( ${#tmp} > 1 && ${#tmp} % 2 == 0 )) {
         ICE=( "${(kv)ICE[@]}" "${tmp[@]}" )
     } elif [[ -n ${ZINIT_SICE[$id_as]} ]] {
-        +zi-log "{error}WARNING:{msg2} Inconsistency #3" \
-            "occurred, please report the string: \`{obj}${ZINIT_SICE[$id_as]}{msg2}' to the" \
-            "GitHub issues page: {obj}https://github.com/zdharma-continuum/zinit/issues/{msg2}.{rst}"
+        +zi-log "{w} Inconsistent ice data {obj}${ZINIT_SICE[$id_as]}{rst}." \
+            "Report it at {url}https://github.com/zdharma-continuum/zinit/issues{rst}"
     }
     id_as=${ICE[id-as]:-$id_as}
 
@@ -1481,8 +1434,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     }
 
     if { ! .zinit-get-object-path snippet "$id_as" } {
-        +zi-log "{msg2}Error: the snippet \`{obj}$id_as{msg2}'" \
-                "doesn't exist, aborting the update.{rst}"
+        +zi-log "{e} Snippet {pid}$id_as{rst} does not exist, update stopped"
             return 1
     }
     filename=$reply[-2] dirname=$reply[-2] local_dir=$reply[-3]
@@ -1551,7 +1503,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
       _sys='pc-windows-gnu'
       ;;
     (*)
-      +zi-log "{e} {b}gh-r{rst}Unsupported OS: {obj}$_os{rst}"
+      +zi-log "{e} {b}gh-r{rst}: unsupported OS {obj}$_os{rst}"
       ;;
   esac
   case "$_cpu" in
@@ -1568,7 +1520,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
       _cpu='arm(v[67]|hf|el|32|[^a-z0-9]|(#e))' _os=eabihf
       ;;
     (*)
-      +zi-log "{e} {b}gh-r{rst}Unsupported CPU: {obj}$_cpu{rst}"
+      +zi-log "{e} {b}gh-r{rst}: unsupported CPU {obj}$_cpu{rst}"
       ;;
   esac
   echo "${_sys};${_cpu};${_os}"
@@ -1606,7 +1558,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     reply=( "/$user/$plugin/archive/refs/tags/$tag_version.tar.gz" )
     # Ensure the reply isn't empty if tag_version was somehow missed
     [[ -n "$tag_version" ]] && return 0
-    +zi-log "{e} {b}gh-r{rst}: Could not determine tag version, cannot use bpick\"src\"."
+    +zi-log "{e} {b}gh-r{rst}: no tag version found, {ice}bpick{rst} with src needs one"
     return 1
   fi
   # Each link comes before the digest of its file.
@@ -1657,7 +1609,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     if [[ -n $bpick ]]; then
       list=( ${(M)list[@]:#(#i)*/$~bpick} )
       if (( !$#list )); then
-        +zi-log "{e} {b}gh-r{rst}: {ice}bpick{rst} ice found no release assets To fix, modify the {ice}bpick{rst} glob pattern {glob}$bpick{rst}"
+        +zi-log "{e} {b}gh-r{rst}: {ice}bpick{rst} matched no release asset. Change the pattern {glob}$bpick{rst}"
       fi
     else
       # cargo-dist adds an updater, whose name ends in -update, to a release.
@@ -1700,7 +1652,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     if (( $#list > 1 )) { filtered=( ${list[@]:#(#i)*.(sha[[:digit:]]#|asc)} ) && (( $#filtered > 0 )) && list=( ${filtered[@]} ); }
 
     if (( !$#list )); then
-      +zi-log "{e} {b}gh-r{rst}: No GitHub release assets found for {glob}$tag_version{rst}"
+      +zi-log "{e} {b}gh-r{rst}: no release assets found for {version}$tag_version{rst}"
       return 1
     fi
     # Prefer atuin-<target> to atuin-server-<target>, a second tool of the project.
@@ -1728,10 +1680,8 @@ ziextract() {
     local -aU opt_move opt_move2 opt_norm opt_auto opt_nobkp
     zparseopts -D -E -move=opt_move -move2=opt_move2 -norm=opt_norm \
             -auto=opt_auto -nobkp=opt_nobkp || \
-        { +zi-log "{info}[{pre}ziextract{info}]{error} Incorrect options given to" \
-                  "\`{pre}ziextract{msg2}' (available are: {meta}--auto{msg2}," \
-                  "{meta}--move{msg2}, {meta}--move2{msg2}, {meta}--norm{msg2}," \
-                  "{meta}--nobkp{msg2}).{rst}"; return 1; }
+        { +zi-log "{e} {b}ziextract{rst}: unknown option. Use {opt}--auto{rst}, {opt}--move{rst}," \
+            "{opt}--move2{rst}, {opt}--norm{rst} or {opt}--nobkp{rst}"; return 1; }
 
     local file="$1" ext="$2"
     integer move=${${${(M)${#opt_move}:#0}:+0}:-1} \
@@ -1762,7 +1712,7 @@ ziextract() {
                 type=${(L)desc/(#b)(#i)(* |(#s))(zip|rar|xz|7-zip|gzip|bzip2|tar|exe|PE32) */$match[2]}
                 if [[ $type = (zip|rar|xz|7-zip|gzip|bzip2|tar|exe|pe32) ]] {
                     (( !OPTS[opt_-q,--quiet] )) && \
-                        +zi-log "{info}[{pre}ziextract{info}]{msg2} detected a {meta}$type{rst} archive in the file {file}$fname{rst}."
+                        +zi-log "{m} {b}ziextract{rst}: found a {meta}$type{rst} archive in {file}$fname{rst}"
                     ziextract "$fname" "$type" $opt_move $opt_move2 $opt_norm --norm ${${${#archives}:#1}:+--nobkp}
                     integer iret_val=$?
                     ret_val+=iret_val
@@ -1788,7 +1738,7 @@ ziextract() {
                                 # this might delete too soon… However, it's unusual case.
                                 [[ $fname != $infname && $norm -eq 0 ]] && command rm -f "$infname"
                                 (( !OPTS[opt_-q,--quiet] )) && \
-                                    +zi-log "{info}[{pre}ziextract{info}]{msg2} detected a {obj}${type2}{rst} archive in the file {file}${fname}{rst}."
+                                    +zi-log "{m} {b}ziextract{rst}: found a {meta}${type2}{rst} archive in {file}${fname}{rst}"
                                 ziextract "$fname" "$type2" $opt_move $opt_move2 $opt_norm ${${${#archives}:#1}:+--nobkp}
                                 ret_val+=$?
                                 stage2_processed+=( $fname )
@@ -1806,11 +1756,11 @@ ziextract() {
     }
 
     if [[ -z $file ]] {
-        +zi-log "{info}[{pre}ziextract{info}]{error} argument needed (the file to extract) or the {meta}--auto{msg} option."
+        +zi-log "{e} {b}ziextract{rst}: give a file to extract or the {opt}--auto{rst} option"
         return 1
     }
     if [[ ! -e $file ]] {
-        +zi-log "{info}[{pre}ziextract{info}]{error} ERROR:{msg} the file \`{meta}${file}{msg}' doesn't exist.{rst}"
+        +zi-log "{e} {b}ziextract{rst}: {file}${file}{rst} does not exist"
         return 1
     }
     if (( !nobkp )) {
@@ -1822,7 +1772,7 @@ ziextract() {
     .zinit-extract-wrapper() {
         local file="$1" fun="$2" retval
         (( !OPTS[opt_-q,--quiet] )) && \
-            +zi-log "{info}[{pre}ziextract{info}]{rst} Unpacking the files from: \`{obj}$file{msg}'{…}{rst}"
+            +zi-log "{m} {b}ziextract{rst}: unpacking {file}$file{rst}"
         $fun; retval=$?
         if (( retval == 0 )) {
             local -a files
@@ -1833,7 +1783,7 @@ ziextract() {
     }
 
     →zinit-check() { (( ${+commands[$1]} )) || \
-        +zi-log "{info}[{pre}ziextract{info}]{error} Error:{msg} No command {data}$1{msg}, it is required to unpack {file}$2{rst}."
+        +zi-log "{e} {b}ziextract{rst}: {cmd}$1{rst} is required to unpack {file}$2{rst}"
     }
 
     case "${${ext:+.$ext}:-$file}" in
@@ -1922,8 +1872,7 @@ ziextract() {
                 command hdiutil detach $attached_vol
 
                 if (( retval )) {
-                    +zi-log "{info}[{pre}ziextract{info}]{error} Error:{msg} problem occurred when attempted to copy the files" \
-                            "from the mounted image: \`{obj}${file}{msg}'.{rst}"
+                    +zi-log "{e} {b}ziextract{rst}: failed to copy the files from the mounted image {file}${file}{rst}"
                 }
                 return $retval
             }
@@ -1949,14 +1898,14 @@ ziextract() {
 
     if [[ $(typeset -f + →zinit-extract) == "→zinit-extract" ]] {
         .zinit-extract-wrapper "$file" →zinit-extract || {
-            +zi-log -n "{info}[{pre}ziextract{info}]{error} Error:{msg} extraction of the archive \`{file}${file}{msg}' had problems"
+            local restored=
             local -a bfiles
             bfiles=( ._backup/*(DN) )
             if (( ${#bfiles} && !nobkp )) {
-                +zi-log -n ", restoring the previous version of the plugin/snippet"
+                restored=". Restored the previous version"
                 command mv ._backup/*(DN) . 2>/dev/null
             }
-            +zi-log ".{rst}"
+            +zi-log "{e} {b}ziextract{rst}: failed to extract {file}${file}{rst}$restored"
             unfunction -- →zinit-extract →zinit-check 2>/dev/null
             return 1
         }
@@ -1970,8 +1919,7 @@ ziextract() {
         if [[ -z $ext ]] {
             warning=0
             (( !OPTS[opt_-q,--quiet] )) && \
-                +zi-log "{info}[{pre}ziextract{info}]{rst}" \
-                    "\`{file}${file}{rst}' is not an archive — keeping it as a plain file."
+                +zi-log "{m} {b}ziextract{rst}: {file}${file}{rst} is not an archive, kept as a plain file"
             command chmod a+x "$file"
         }
     }
@@ -1998,27 +1946,19 @@ ziextract() {
         command chmod a+x "${execs[@]}"
         if (( !OPTS[opt_-q,--quiet] )) {
             if (( ${#execs} == 1 )); then
-                    +zi-log "{info}[{pre}ziextract{info}]{rst} Successfully extracted and assigned +x chmod to the file: {obj}${execs[1]}{rst}."
+                    +zi-log "{m} {b}ziextract{rst}: extracted {file}${execs[1]}{rst} and made it executable"
             else
-                local sep="$ZINIT[col-rst],$ZINIT[col-obj] "
                 if (( ${#execs} > 7 )) {
-                    +zi-log "{info}[{pre}ziextract{info}]{rst} Successfully" \
-                        "extracted and marked executable the appropriate files" \
-                        "({obj}${(pj:$sep:)${(@)execs[1,5]:t}},…{rst}) contained" \
-                        "in \`{file}$file{rst}'. All the extracted" \
-                        "{obj}${#execs}{rst} executables are" \
-                        "available in the {msg2}INSTALLED_EXECS{rst}" \
-                        "array."
+                    +zi-log "{m} {b}ziextract{rst}: extracted {file}$file{rst} and made {num}${#execs}{rst} files executable" \
+                        "(${(j:, :)${(@)execs[1,5]:t}}, …). The full list is in {var}INSTALLED_EXECS{rst}"
                 } else {
-                    +zi-log "{info}[{pre}ziextract{info}]{rst} Successfully" \
-                        "extracted and marked {obj}${#execs}{rst} executable the appropriate files" \
-                        "({obj}${(pj:$sep:)${execs[@]:t}}{rst}) contained" \
-                        "in \`{file}$file{rst}'."
+                    +zi-log "{m} {b}ziextract{rst}: extracted {file}$file{rst} and made {num}${#execs}{rst} files executable" \
+                        "(${(j:, :)${execs[@]:t}})"
                 }
             fi
         }
     } elif (( warning )) {
-        +zi-log "{info}[{pre}ziextract{info}]{error} Error:{msg} didn't recognize archive type of {obj}${file}{msg} ${ext:+/ {obj2}${ext}{msg} } (no extraction has been done).{rst}"
+        +zi-log "{e} {b}ziextract{rst}: unknown archive type of {file}${file}{rst}${ext:+ ({obj}${ext}{rst})}, nothing extracted"
     }
 
     if (( move | move2 )) {
@@ -2049,16 +1989,13 @@ ziextract() {
     local tpe=$1 extract=$2 local_dir=$3
     (
         builtin cd -q "$local_dir" || \
-            { +zi-log "{error}ERROR:{msg2} The path of the $tpe" \
-                      "(\`{file}$local_dir{msg2}') isn't accessible.{rst}"
+            { +zi-log "{e} Failed to access the $tpe directory {dir}$local_dir{rst}"
                 return 1
             }
         local -aU files
         files=( ${(@)${(@s: :)${extract##(\!-|-\!|\!|-)}}//(#b)(((#s)|([^\\])[\\]([\\][\\])#)|((#s)|([^\\])([\\][\\])#)) /${match[2]:+$match[3]$match[4] }${match[5]:+$match[6]${(l:${#match[7]}/2::\\:):-} }} )
         if [[ ${#files} -eq 0 && -n ${extract##(\!-|-\!|\!|-)} ]] {
-                +zi-log "{error}ERROR:{msg2} The files" \
-                        "(\`{file}${extract##(\!-|-\!|\!|-)}{msg2}')" \
-                        "not found, cannot extract.{rst}"
+                +zi-log "{e} {file}${extract##(\!-|-\!|\!|-)}{rst} not found, nothing to extract"
                 return 1
         } else {
             (( !${#files} )) && files=( "" )
@@ -2089,7 +2026,7 @@ ziextract() {
     # Download mirrors.lst
     #
 
-    +zi-log "{info}Downloading{ehi}: {obj}mirrors.lst{info}{…}{rst}"
+    +zi-log "{m} Downloading {file}mirrors.lst{rst}"
     local mlst="$(mktemp)"
     while (( retry -- )) {
         if ! .zinit-download-file-stdout https://cygwin.com/mirrors.lst 0 > $mlst; then
@@ -2104,7 +2041,7 @@ ziextract() {
     }
 
     if [[ -z $mirror ]] {
-        +zi-log "{error}Couldn't download{error}: {obj}mirrors.lst {error}."
+        +zi-log "{e} Failed to download {file}mirrors.lst{rst}"
         return 1
     }
 
@@ -2114,8 +2051,8 @@ ziextract() {
     # Download setup.ini.bz2
     #
 
-    +zi-log "{info2}Selected mirror is{error}: {url}${mirror}{rst}"
-    +zi-log "{info}Downloading{ehi}: {file}setup.ini.bz2{info}{…}{rst}"
+    +zi-log "{m} Selected mirror {url}${mirror}{rst}"
+    +zi-log "{m} Downloading {file}setup.ini.bz2{rst}"
     local setup="$(mktemp -u)"
     retry=3
     while (( retry -- )) {
@@ -2126,12 +2063,12 @@ ziextract() {
         command bunzip2 "$setup.bz2" 2>/dev/null
         [[ -s $setup ]] && break
         mirror=${${mlist[ RANDOM % (${#mlist} + 1) ]}%%;*}
-        +zi-log "{pre}Retrying{error}: {meta}#{obj}$(( 3 - $retry ))/3, {pre}with mirror{error}: {url}${mirror}{rst}"
+        +zi-log "{m} Retry {num}$(( 3 - $retry ))/3{rst} with mirror {url}${mirror}{rst}"
     }
     local setup_contents="$(command grep -A 26 "@ $pkg\$" "$setup")"
     local urlpart=${${(S)setup_contents/(#b)*@ $pkg${nl}*install: (*)$nl*/$match[1]}%% *}
     if [[ -z $urlpart ]] {
-        +zi-log "{error}Couldn't find package{error}: {data2}\`{data}${pkg}{data2}'{error}.{rst}"
+        +zi-log "{e} Package {pid}${pkg}{rst} not found"
         return 2
     }
     local url=$mirror/$urlpart outfile=${TMPDIR:-${TMPDIR:-/tmp}}/${urlpart:t}
@@ -2146,12 +2083,12 @@ ziextract() {
         integer retval=0
         if ! .zinit-download-file-stdout $url 0 1 > $outfile; then
             if ! .zinit-download-file-stdout $url 1 1 > $outfile; then
-                +zi-log "{error}Couldn't download{error}: {url}${url}{error}."
+                +zi-log "{e} Failed to download {url}${url}{rst}"
                 retval=1
                 mirror=${${mlist[ RANDOM % (${#mlist} + 1) ]}%%;*}
                 url=$mirror/$urlpart outfile=${TMPDIR:-${TMPDIR:-/tmp}}/${urlpart:t}
                 if (( retry )) {
-                    +zi-log "{info2}Retrying, with mirror{error}: {url}${mirror}{info2}{…}{rst}"
+                    +zi-log "{m} Retrying with mirror {url}${mirror}{rst}"
                     continue
                 }
             fi
@@ -2251,15 +2188,17 @@ zimv() {
                             eval "${ICE[reset]:-rm -f \"$local_dir/$dirname/$filename\"}"
                         }
                     } elif (( !OPTS[opt_-q,--quiet] )) {
-                        builtin print -r -- "  reset skipped: $filename already deleted"
+                        +zi-log -n "{m} Reset skipped: "
+                        builtin print -r -- "$filename already deleted"
                         if [[ -n $ICE[reset] && ! -n $option ]] {
-                            builtin print -r -- "  reset code not run: $ICE[reset]"
+                            +zi-log -n "{m} Reset code not run: "
+                            builtin print -r -- "$ICE[reset]"
                         }
                     }
                 } elif (( !OPTS[opt_-q,--quiet] )) {
                         [[ -f $local_dir/$dirname/$filename ]] && \
-                            builtin print -r -- "  reset skipped: no new copy to download" || \
-                            builtin print -r -- "  reset skipped: $filename already deleted"
+                            builtin print -r -- "no new copy to download" || \
+                            builtin print -r -- "$filename already deleted"
                 }
             }
         } elif [[ $type == plugin ]] {
@@ -2273,6 +2212,7 @@ zimv() {
                     ( builtin cd -q "$local_dir" && builtin eval "$ICE[reset]" )
                 } else {
                     (( !OPTS[opt_-q,--quiet] )) && +zi-log "{m} Resetting: reinstalling the release ($msg_bit)"
+                        +zi-log -n "{m} Reset skipped: "
                 }
                 # A reset release gets a fresh download. ziextract keeps the old files in ._backup until it succeeds.
                 ZINIT[annex-multi-flag:pull-active]=2
@@ -2328,7 +2268,7 @@ zimv() {
         if [[ -n *(#i)makefile(#qN) ]]; then
             return 0
         elif [[ -z *(#i)configure(#qN) ]]; then
-            +zi-log "{m} ${ice} Attempting to generate configure script... "
+            +zi-log "{m} ${ice} Generating the configure script"
             local c
             for c in "[[ -e autogen.sh ]] && sh ./autogen.sh" "[[ -n *.a[mc](#qN.) ]] && autoreconf -ifm" "git clean -fxd; aclocal --force; autoconf --force; automake --add-missing --copy --force-missing"; do
                 +zi-log -PrD "{dbg} ${ice} {faint}${c}{rst}"
@@ -2344,10 +2284,10 @@ zimv() {
         +zi-log "{dbg} ${ice} {faint}./configure $(builtin print -PDn -- ${(Ds; ;)configure_opt[@]//prefix /prefix=}){rst}"
         eval "./configure ${(S)configure_opt[@]//prefix /prefix=}" 2> /dev/null >&2
         if [[ -n *(#i)makefile(#qN) ]]; then
-            +zi-log "{m} ${ice} Successfully generated Makefile"
+            +zi-log "{m} ${ice} Generated Makefile"
             return 0
         else
-            +zi-log "{e} ${ice} Failed project configuration"
+            +zi-log "{e} ${ice} Failed to configure the project"
             return 1
         fi
     } always {
@@ -2393,7 +2333,7 @@ zimv() {
 
     local src=($dir/[Cc][Mm]ake*(N.om[1]))
     if (( $#src )); then
-      +zi-log "{m} ${ice} Detected Cmake project, using CMAKE_INSTALL_PREFIX={file}\$ZPFX{rst}"
+      +zi-log "{m} ${ice} Found a CMake project, using CMAKE_INSTALL_PREFIX={var}\$ZPFX{rst}"
       make_prefix="CMAKE_INSTALL_PREFIX"
     else
       +zi-log -ru2 -- "{dbg} ${dir:t}: No Cmake files found in ${dir}"
@@ -2409,7 +2349,7 @@ zimv() {
         # The build step needs the variables from the ice as well, e.g. PREFIX=/opt.
         local -a words=( ${(z)make} ) vars
         vars=( ${(M)words:#[[:IDENT:]]##[:?+]#=*} )
-        +zi-log "{m} ${ice} Building..."
+        +zi-log "{m} ${ice} Building"
         # +zi-log "{m} ${ice} {faint}${(Ds; ;)build} $make_prefix=$(builtin print -Pnf '%s' ${(D)ZINIT[ZPFX]}){rst}"
         +zi-log "{dbg} ${ice} eval ${build} $make_prefix=$prefix ${vars[*]} 2>/dev/null 1>&2"
         eval "${build} $make_prefix=$prefix ${vars[*]}" 2>/dev/null 1>&2
@@ -2474,7 +2414,7 @@ __zinit-cmake-base-hook () {
       +zi-log "{m} ${ice} {faint}cmake ${(Ds; ;)c} {rst}"
         eval "cmake ${c}" 2> /dev/null >&2
         if (( $? )); then
-            +zi-log "{e} ${ice} Failure cmake ${c}{rst}"
+            +zi-log "{e} ${ice} Failed to run cmake ${c}"
             ret=$?
         fi
     done
@@ -2565,8 +2505,7 @@ __zinit-cmake-base-hook () {
             afr=( ${~from}(DN) ) # Expand glob patterns
 
             if (( ! ${#afr} )); then
-                +zi-log "{warn}Warning: $ice_key ice didn't match any file. [{error}$pair{warn}]" \
-                               "{nl}{warn}Available files:{nl}{obj}$(ls -1)"
+                +zi-log "{w} The {ice}$ice_key{rst} ice matched no file for {obj}$pair{rst}. Available files:{nl}{obj}$(ls -1)"
                 retval=1
                 continue
             fi
@@ -2677,7 +2616,7 @@ __zinit-cmake-base-hook () {
     builtin set --
 
     if (( !OPTS[opt_-q,--quiet] )) {
-        +zi-log "Running $tpe's provided update code: {info}${ICE[ps-on-update][1,50]}${ICE[ps-on-update][51]:+…}{rst}"
+        +zi-log "{m} Running the $tpe update code {info}${ICE[ps-on-update][1,50]}${ICE[ps-on-update][51]:+…}{rst}"
         (
             builtin cd -q "$dir" || return 1
             eval "$ICE[ps-on-update]"
