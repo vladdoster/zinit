@@ -122,11 +122,10 @@
 
   if [[ "${+___sice[svn]}" = "1" || -n "$___s_svn" ]]; then
     if (( !___is_snippet && ${+___sice[svn]} == 1 )); then
-      builtin print -r -- "The \`svn' ice is given, but the argument ($___URL) is a plugin"
-      builtin print -r -- "(\`svn' can be used only with snippets)"
+      +zi-log "{e} The {ice}svn{rst} ice works only with snippets, and {pid}$___URL{rst} is a plugin"
       return 1
     elif (( !___is_snippet )); then
-      builtin print -r -- "Undefined behavior #1 occurred, please report at https://github.com/zdharma-continuum/zinit/issues"
+      +zi-log "{e} Internal error 1. Report it at {url}https://github.com/zdharma-continuum/zinit/issues{rst}"
       return 1
     fi
     if [[ -e "$___s_path" && -n "$___s_svn" ]]; then
@@ -134,7 +133,7 @@
       ___local_dir="$___s_path"
     else
       if [[ ! -e "$___path" ]] { 
-        builtin print -r -- "No such snippet, looked at paths (1): $___s_path, and: $___path";
+        +zi-log "{e} No such snippet. Looked in {dir}$___s_path{rst} and {dir}$___path{rst}"
         return 1;
       }
       unset '___sice[svn]'
@@ -145,7 +144,7 @@
       unset '___sice[svn]'
       ___local_dir="$___path"
     else
-      builtin print -r -- "No such snippet, looked at paths (2): $___s_path, and: $___path"
+      +zi-log "{e} No such snippet. Looked in {dir}$___s_path{rst} and {dir}$___path{rst}"
       return 1
     fi
   fi
@@ -216,7 +215,7 @@
   (( !${+ICE[countdown]} )) && return 0
 
   builtin emulate -L zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
-  trap "+zi-log \"{ehi}ABORTING, the ice {ice}$ice{ehi} not ran{rst}\"; return 1" INT
+  trap "+zi-log \"{w} Stopped, the {ice}$ice{rst} ice did not run\"; return 1" INT
 
   local count=5 ice tpe="$1"
 
@@ -224,14 +223,14 @@
   [[ $tpe = "atpull" && $ice = "%atclone" ]] && ice="${ICE[atclone]}"
   ice="{b}{ice}$tpe{ehi}:{rst}${ice//(#b)(\{[a-z0-9…–_-]##\})/\\$match[1]}"
 
-  +zi-log -n "{hi}Running $ice{rst}{hi} ice in...{rst} "
+  +zi-log -n "{m} Running the $ice{rst} ice in "
 
   while (( -- count + 1 )) {
     +zi-log -n -- "{b}{error}"$(( count + 1 ))"{rst}{…}"
     sleep 1
   }
 
-  +zi-log -r -- "{b}{error}0 <running now>{rst}{…}"
+  +zi-log -r -- "{b}{error}0{rst}"
   return 0
 } # ]]]
 # FUNCTION: .zinit-exists-physically [[[
