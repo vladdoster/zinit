@@ -411,3 +411,14 @@
   assert $state equals 0
   assert "${(j:,:)${(f)"$(<$ZPLUGINS/test---make-prefix/log)"}}" same_as "all $ZPFX 1,install $ZPFX 1"
 }
+
+@test 'bindmap remaps each pair of one bindkey call' {
+  local dir="$zi_test_dir/bindmap"
+  mkdir -p $dir
+  print "bindkey '^Xa' beep '^Xb' undo '^Xc' redo" > $dir/bindmap.plugin.zsh
+  load_and_show() { zinit ice bindmap'^Xb -> ^Xn; ^Xc -> hold'; zinit load $1; bindkey '^Xa'; bindkey '^Xn'; bindkey '^Xc' }
+  run load_and_show $dir
+  assert "$output" contains '"^Xa" beep'
+  assert "$output" contains '"^Xn" undo'
+  assert "$output" does_not_contain 'redo'
+}
