@@ -1386,3 +1386,68 @@
   assert $state equals 1
   assert "$output" contains 'Unknown service command'
 }
+
+@test 'colors: ZINIT hides its values, and no command leaves a color in a visible global' {
+  # The zunit run helper evals a word that holds = or ; so the child shell sits in a function.
+  ns_child() {
+    HOME=$zi_test_dir/ns command zsh -fc '
+      typeset -A ZINIT; ZINIT[HOME_DIR]=$HOME/zi
+      typeset -a exported now; typeset p esc=${(#):-27}
+      exported=( ${(k)parameters[(R)*export*]} )
+      source $1/zinit.zsh
+      { zinit help; zinit times; zinit report --all } >/dev/null 2>&1
+      print -r -- "flags=$parameters[ZINIT]"
+      for p in ${(k)parameters}; do
+        # zle_bracketed_paste belongs to zsh
+        [[ $parameters[$p] == *hideval* || $p == (esc|zle_bracketed_paste) ]] && continue
+        [[ ${(Pj::)p} == *$esc* ]] && print -r -- "leak=$p"
+      done
+      now=( ${(k)parameters[(R)*export*]} ); now=( ${now:|exported} )
+      print -r -- "exports=${#now}"
+    ' zsh $ZINIT[BIN_DIR]
+  }
+  run ns_child
+  assert $state equals 0
+  assert "$output" contains 'hideval'
+  assert "$output" does_not_contain 'leak='
+  assert "$output" contains 'exports=0'
+}
+
+@test 'git progress: a redrawn line fits the terminal, and the bar grows with it' {
+  git_progress() {
+    print -r -- $'remote: Enumerating objects: 5231, done.\rremote: Compressing objects: 100% (280/280)\rReceiving objects:  57% (2982/5231)\rReceiving objects: 100% (5231/5231)\rResolving deltas: 100% (3350/3350)' |
+      COLUMNS=$1 TERM=xterm command zsh -f $ZINIT[BIN_DIR]/share/git-process-output.zsh
+  }
+  local width line
+  local -A longest
+  for width in 120 40; do
+    run git_progress $width
+    assert $state equals 0
+    longest[$width]=0
+    for line in "${(@ps:\r:)output}"; do
+      line=${line//$'\e'\[[0-9;?]#[a-zA-Z]/}
+      (( ${#line} > longest[$width] )) && longest[$width]=${#line}
+    done
+    (( longest[$width] > 20 && longest[$width] <= width - 1 ))
+    assert $? equals 0
+  done
+  (( longest[120] > longest[40] ))
+  assert $? equals 0
+}
+
+@test 'csearch: columns line up by visible width, with no trailing spaces' {
+  cmd_fixture tbla; cmd_fixture tbllongername
+  # One of two completions installed gives the wider [+-] mark.
+  local dir=$ZINIT[PLUGINS_DIR]/tst---tbllongername
+  builtin print -r -- '#compdef tblsecond' >| $dir/_tblsecond
+  command mkdir -p $ZINIT[COMPLETIONS_DIR] && command ln -sf $dir/_tblsecond $ZINIT[COMPLETIONS_DIR]/_tblsecond
+  run zinit csearch
+  assert $state equals 0
+  local clean="$(strip_ansi "$output")"
+  local -a rows=( ${(M)${(f)clean}:#*tst/tbl*} )
+  assert ${#rows} equals 2
+  assert "$clean" contains '[+-]'
+  # the plugin ids hold escape codes, and the completion names start with the first underscore
+  assert ${rows[1][(i)_]} equals ${rows[2][(i)_]}
+  assert "${(M)${(f)clean}:#* }" is_empty
+}
