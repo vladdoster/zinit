@@ -403,3 +403,11 @@
   assert "$ZPLUGINS/test---if-ret-one" not_exists
   assert "$ZPLUGINS/test---if-ret-two" not_exists
 }
+
+@test 'make finds PREFIX ?= and passes variables to the build step' {
+  local mf="$zi_test_dir/prefix.mk"
+  print -r -- $'PREFIX ?= /usr/local\nall install:\n\t@echo $@ $(PREFIX) $(X) >> log' > $mf
+  run zinit as"null" id-as"test/make-prefix" atclone"cp $mf Makefile" make"install X=1" for zdharma-continuum/null
+  assert $state equals 0
+  assert "${(j:,:)${(f)"$(<$ZPLUGINS/test---make-prefix/log)"}}" same_as "all $ZPFX 1,install $ZPFX 1"
+}
