@@ -305,6 +305,15 @@
   assert "$output" is_empty
 }
 
+@test 'plugins: shows a loaded _local plugin as loaded' {
+  command mkdir -p $ZINIT[PLUGINS_DIR]/_local---tst
+  print ': 1' > $ZINIT[PLUGINS_DIR]/_local---tst/tst.plugin.zsh
+  load_and_list() { zinit light _local/tst; zinit plugins }
+  run load_and_list
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'L _local/tst'
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit

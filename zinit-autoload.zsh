@@ -1720,10 +1720,10 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     local keyword="${${${1}## ##}%% ##}"
     if [[ -n "$keyword" ]]; then
         +zi-log "{dbg} ${(qqq)1} -> ${(qqq)keyword}{rst}"
-        filtered=(${${(k)ZINIT[(I)STATES__*${keyword}*~*(local/zinit)*]}//[A-Z]*__/})
+        filtered=(${${(k)ZINIT[(I)STATES__*${keyword}*~*(local/zinit)*]}#STATES__})
         +zi-log "{m} ${#filtered} {b}Plugins{rst} matching '{glob}${keyword}{rst}'"
     else
-        filtered=(${${(M)${(k)ZINIT[@]}:##STATES__*~*local/zinit*}//[A-Z]*__/})
+        filtered=(${${(M)${(k)ZINIT[@]}:##STATES__*~*local/zinit*}#STATES__})
         +zi-log "{m} ${#filtered} {b}Plugins{rst}"
     fi
     local i
