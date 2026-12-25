@@ -2529,7 +2529,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     local uspl2col="$REPLY"
 
     # Store report of the plugin in variable LASTREPORT
-    typeset -g LASTREPORT
+    typeset -gH LASTREPORT
     LASTREPORT=`.zinit-show-report "$1" "$2"`
 
     # Call the Zsh Plugin's Standard *_plugin_unload function
