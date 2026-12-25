@@ -163,7 +163,11 @@ zinit_update() {
   } > /dev/null 2>&1
 
   # fetch our branch (to ensure the target commit exists locally)
-  zinit_git_exec fetch origin "$ZINIT_BRANCH"
+  zinit_git_exec fetch origin "$ZINIT_BRANCH" || {
+    local fetch_status=$?
+    echo_error "Failed to fetch Zinit branch $ZINIT_BRANCH"
+    return "$fetch_status"
+  }
 
   zinit_checkout_ref || return 1
   if zinit_git_exec pull origin "$ZINIT_BRANCH"; then
@@ -317,7 +321,7 @@ create_zinit_tmpdir
 download_git_output_processor
 
 if [ -d "${ZINIT_INSTALL_DIR}/.git" ]; then
-  zinit_update
+  zinit_update || exit $?
   ZINIT_UPDATE=1
 else
   zinit_install || exit $?
