@@ -320,6 +320,9 @@
   command chmod 755 $c
   assert $state equals 1
   assert $output contains 'is not writable'
+  # the path shows the home directory as ~, never a named directory such as ~zinit
+  assert "$(strip_ansi "$output")" contains '~/completions'
+  assert "$(strip_ansi "$output")" does_not_contain '~zinit'
 }
 
 @test 'update: develop-branch plugin pulls the new commit and shows old -> new' {
@@ -1150,6 +1153,9 @@
   run zinit zstatus
   assert $state equals 0
   assert "$(strip_ansi "$output")" contains "$ZINIT[PLUGINS_DIR]"
+  # items sit two spaces under their heading, nested items four
+  assert "$(strip_ansi "$output")" contains $'\nPlugins:\n  Loaded: '
+  assert "$(strip_ansi "$output")" contains $'\n    Light: '
 }
 
 @test 'times: -m, -s and -a in both forms' {
@@ -1453,4 +1459,20 @@
   # the plugin ids hold escape codes, and the completion names start with the first underscore
   assert ${rows[1][(i)_]} equals ${rows[2][(i)_]}
   assert "${(M)${(f)clean}:#* }" is_empty
+}
+
+@test '+zi-log: a caller that indents each line gets clean lines' {
+  # zunit --verbose puts two spaces before each captured line. A carriage return or a
+  # vertical tab in the output wipes or skips that indent.
+  log_lines() { +zi-log "{nl}{m} one"; +zi-log -n "{m} two"; +zi-log " [{happy}OK{rst}]"; +zi-log "{e} three{nl}four" }
+  run log_lines
+  assert "$output" does_not_contain $'\r'
+  assert "$output" does_not_contain $'\v'
+  local -a plain=( "${(@f)$(strip_ansi "$output")}" )
+  # {nl} gives a real empty line
+  assert "$plain[1]" is_empty
+  assert "$plain[2]" same_as '==> one'
+  assert "$plain[3]" same_as '==> two [OK]'
+  assert "$plain[4]" same_as 'Error: three'
+  assert "$plain[5]" same_as 'four'
 }
