@@ -11,7 +11,7 @@
 ZINIT[aliases-autoload]=${options[aliases]}
 builtin setopt noaliases
 
-builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || { builtin print -P "${ZINIT[col-error]}ERROR:%f%b Couldn't find ${ZINIT[col-obj]}zinit-side.zsh%f%b."; return 1; }
+builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || { +zi-log "{e} Failed to find {file}zinit-side.zsh{rst}"; return 1; }
 
 ZINIT[EXTENDED_GLOB]=""
 
@@ -298,7 +298,7 @@ ZINIT[EXTENDED_GLOB]=""
     .zinit-any-to-uspl2 "$1" "$2"
     if [[ -z "${ZINIT_REGISTERED_PLUGINS[(r)$REPLY]}" ]]; then
         .zinit-any-colorify-as-uspl2 "$1" "$2"
-        builtin print "${ZINIT[col-error]}No such plugin${ZINIT[col-rst]} $REPLY"
+        +zi-log "{e} No such plugin $REPLY"
         return 1
     fi
     return 0
@@ -558,18 +558,18 @@ ZINIT[EXTENDED_GLOB]=""
 
     # bkpfile must be a symlink
     if [[ -e "$bkpfile" && ! -L "$bkpfile" ]]; then
-        builtin print "${ZINIT[col-error]}Warning: completion's backup file \`${bkpfile:t}' isn't a symlink${ZINIT[col-rst]}"
+        +zi-log "{w} Completion backup {file}${bkpfile:t}{rst} is not a symlink"
         error=1
     fi
 
     # cfile must be a symlink
     if [[ -e "$cfile" && ! -L "$cfile" ]]; then
-        builtin print "${ZINIT[col-error]}Warning: completion file \`${cfile:t}' isn't a symlink${ZINIT[col-rst]}"
+        +zi-log "{w} Completion file {file}${cfile:t}{rst} is not a symlink"
         error=1
     fi
 
     # Tell user that he can manually modify but should do it right
-    (( error )) && builtin print "${ZINIT[col-error]}Manual edit of ${ZINIT[COMPLETIONS_DIR]} occured?${ZINIT[col-rst]}"
+    (( error )) && +zi-log "{w} {dir}${ZINIT[COMPLETIONS_DIR]}{rst} may have been edited by hand"
 } # ]]]
 # FUNCTION: .zinit-check-which-completions-are-installed [[[
 # For each argument that each should be a path to completion
@@ -634,7 +634,7 @@ ZINIT[EXTENDED_GLOB]=""
         .zinit-find-completion-files "$REPLY" 1
         completions=( $reply )
     } || {
-        builtin print "No completions found for \`$1${${1:#(%|/)*}:+${2:+/}}$2'"
+        +zi-log "{w} No completions found for {pid}$1${${1:#(%|/)*}:+${2:+/}}$2{rst}"
         return 1
     }
 
@@ -663,17 +663,17 @@ ZINIT[EXTENDED_GLOB]=""
         fi
 
         if (( action )); then
-            +zi-log "{info}Uninstalling completion \`{file}$cfile{info}'{…}{rst}"
+            +zi-log "{m} Uninstalling completion {file}$cfile{rst}"
             # Make compinit notice the change
             .zinit-forget-completion "$cfile"
             (( global_action ++ ))
         else
-            +zi-log "{info}Completion \`{file}$cfile{info}' not installed.{rst}"
+            +zi-log "{m} Completion {file}$cfile{rst} is not installed"
         fi
     done
 
     if (( global_action > 0 )); then
-        +zi-log "{info}Uninstalled {num}$global_action{info} completions.{rst}"
+        +zi-log "{m} Uninstalled {num}$global_action{rst} completions"
     fi
 
     .zinit-compinit >/dev/null
@@ -735,32 +735,31 @@ ZINIT[EXTENDED_GLOB]=""
         command git -C "${ZINIT[MODULE_DIR]}" pull
     else
         command git clone "https://github.com/zdharma-continuum/zinit-module.git" "${ZINIT[MODULE_DIR]}" || {
-            builtin print "${ZINIT[col-error]}Failed to clone module repo${ZINIT[col-rst]}"
+            +zi-log "{e} Failed to clone the module repository"
             return 1
         }
     fi
     ( builtin cd -q "${ZINIT[MODULE_DIR]}"
-      +zi-log "{pname}== Building module zdharma-continuum/zinit-module, running: make clean, then ./configure and then make =={rst}"
-      +zi-log "{pname}== The module sources are located at: "${ZINIT[MODULE_DIR]}" =={rst}"
+      +zi-log "{m} Building the zinit module in {dir}${ZINIT[MODULE_DIR]}{rst}"
       if [[ -f Makefile ]] {
           if [[ "$1" = "--clean" ]] {
-              noglob +zi-log {p}-- make distclean --{rst}
+              +zi-log "{m} Running {cmd}make distclean{rst}"
               make distclean
               ((1))
           } else {
-              noglob +zi-log {p}-- make clean --{rst}
+              +zi-log "{m} Running {cmd}make clean{rst}"
               make clean
           }
       }
-      noglob +zi-log  {p}-- ./configure --{rst}
+      +zi-log "{m} Running {cmd}./configure{rst}"
       CPPFLAGS=-I/usr/local/include CFLAGS="-g -Wall -O3" LDFLAGS=-L/usr/local/lib ./configure --disable-gdbm --without-tcsetpgrp && {
-          noglob +zi-log {p}-- make --{rst}
+          +zi-log "{m} Running {cmd}make{rst}"
           if { make } {
             [[ -f Src/zdharma_continuum/zinit.so ]] && cp -vf Src/zdharma_continuum/zinit.{so,bundle}
-            noglob +zi-log "{info}Module has been built correctly.{rst}"
+            +zi-log "{m} Module built"
             .zinit-module info
           } else {
-              noglob +zi-log  "{error}Module didn't build.{rst} "
+              +zi-log "{e} Failed to build the module"
               .zinit-module info --link
           }
       }
@@ -796,7 +795,7 @@ ZINIT[EXTENDED_GLOB]=""
         builtin print -r "to be run. To display the instructions on loading the module, run:"
         builtin print -r "\`zinit module info'."
     else
-        +zi-log "{e} Unknown module command: {cmd}$1{rst}, try: {cmd}zinit module help{rst}"
+        +zi-log "{e} Unknown module command {cmd}$1{rst}. See {cmd}zinit module help{rst}"
         return 1
     fi
 } # ]]]
@@ -816,12 +815,12 @@ ZINIT[EXTENDED_GLOB]=""
         if [[ -e $REPLY ]]; then
             builtin pushd $REPLY
         else
-            +zi-log "No such plugin or snippet"
+            +zi-log "{e} No such plugin or snippet"
             return 1
         fi
         builtin print
     } || {
-        +zi-log "No such plugin or snippet"
+        +zi-log "{e} No such plugin or snippet"
         return 1
     }
 } # ]]]
@@ -839,14 +838,14 @@ ZINIT[EXTENDED_GLOB]=""
     local bkpfile="${cfile:h}/$c"
 
     if [[ ! -e "$cfile" && ! -e "$bkpfile" ]]; then
-        builtin print "${ZINIT[col-error]}No such completion \`$c'${ZINIT[col-rst]}"
+        +zi-log "{e} No such completion {file}$c{rst}"
         return 1
     fi
 
     # Check if it's already disabled
     # Not existing "$cfile" says that
     if [[ ! -e "$cfile" ]]; then
-        builtin print "Completion ${ZINIT[col-info]}$c${ZINIT[col-rst]} already disabled"
+        +zi-log "{m} Completion {file}$c{rst} is already disabled"
 
         .zinit-check-comp-consistency "$cfile" "$bkpfile" 0
         return 1
@@ -854,7 +853,7 @@ ZINIT[EXTENDED_GLOB]=""
 
     # No disable, but bkpfile exists?
     if [[ -e "$bkpfile" ]]; then
-        builtin print "${ZINIT[col-error]}Warning: completion's backup file \`${bkpfile:t}' already exists, will overwrite${ZINIT[col-rst]}"
+        +zi-log "{w} Completion backup {file}${bkpfile:t}{rst} exists, overwriting"
         .zinit-check-comp-consistency "$cfile" "$bkpfile" 1
         command rm -f "$bkpfile"
     else
@@ -869,7 +868,7 @@ ZINIT[EXTENDED_GLOB]=""
     # Get completion's owning plugin
     .zinit-get-completion-owner-uspl2col "$bkpfile" "$REPLY"
 
-    builtin print "Disabled ${ZINIT[col-info]}$c${ZINIT[col-rst]} completion belonging to $REPLY"
+    +zi-log "{m} Disabled completion {file}$c{rst} of $REPLY"
 
     return 0
 } # ]]]
@@ -887,14 +886,14 @@ ZINIT[EXTENDED_GLOB]=""
     local bkpfile="${cfile:h}/$c"
 
     if [[ ! -e "$cfile" && ! -e "$bkpfile" ]]; then
-        builtin print "${ZINIT[col-error]}No such completion \`$c'${ZINIT[col-rst]}"
+        +zi-log "{e} No such completion {file}$c{rst}"
         return 1
     fi
 
     # Check if there is no backup file
     # This is treated as if the completion is already enabled
     if [[ ! -e "$bkpfile" ]]; then
-        builtin print "Completion ${ZINIT[col-info]}$c${ZINIT[col-rst]} already enabled"
+        +zi-log "{m} Completion {file}$c{rst} is already enabled"
 
         .zinit-check-comp-consistency "$cfile" "$bkpfile" 0
         return 1
@@ -902,8 +901,7 @@ ZINIT[EXTENDED_GLOB]=""
 
     # Disabled, but completion file already exists?
     if [[ -e "$cfile" ]]; then
-        builtin print "${ZINIT[col-error]}Warning: completion's file \`${cfile:t}' exists, will overwrite${ZINIT[col-rst]}"
-        builtin print "${ZINIT[col-error]}Completion is actually enabled and will re-enable it again${ZINIT[col-rst]}"
+        +zi-log "{w} Completion file {file}${cfile:t}{rst} exists, overwriting"
         .zinit-check-comp-consistency "$cfile" "$bkpfile" 1
         command rm -f "$cfile"
     else
@@ -918,7 +916,7 @@ ZINIT[EXTENDED_GLOB]=""
     # Get completion's owning plugin
     .zinit-get-completion-owner-uspl2col "$cfile" "$REPLY"
 
-    builtin print "Enabled ${ZINIT[col-info]}$c${ZINIT[col-rst]} completion belonging to $REPLY"
+    +zi-log "{m} Enabled completion {file}$c{rst} of $REPLY"
 
     return 0
 } # ]]]
@@ -1025,7 +1023,7 @@ ZINIT[EXTENDED_GLOB]=""
         done
         +zi-log "{dbg} $0: pattern {glob}${pats}{rst} found ${(pj;, ;)list[@]:t}"
         if [[ ${#list} -eq 0 ]]; then
-            +zi-log "{w} {ice}compile{apo}''{rst} didn't match any files"
+            +zi-log "{w} The {ice}compile{rst} ice matched no files"
         else
             +zi-log -n "{m} Compiling {num}${#list}{rst} file${=${list:#1}:+s} ${(pj;, ;)list[@]:t}"
             integer retval
@@ -1039,7 +1037,7 @@ ZINIT[EXTENDED_GLOB]=""
             if (( !retval )); then
                 +zi-log " [{happy}OK{rst}]"
             else
-                +zi-log " (exit code: {ehi}$retval{rst})"
+                +zi-log " [{ehi}exit code $retval{rst}]"
             fi
         fi
         return
@@ -1050,7 +1048,7 @@ ZINIT[EXTENDED_GLOB]=""
         if [[ -n ${ICE[pick]} ]]; then
             list=(${~${(M)ICE[pick]:#/*}:-$plugin_dir/$ICE[pick]}(DN))
             if [[ ${#list} -eq 0 ]]; then
-                +zi-log "{w} No files for compilation found (pick-ice didn't match)"
+                +zi-log "{w} No files to compile, the {ice}pick{rst} ice matched nothing"
                 return 1
             fi
             reply=("${list[1]:h}" "${list[1]}")
@@ -1059,12 +1057,12 @@ ZINIT[EXTENDED_GLOB]=""
                 if [[ -f $plugin_dir/$filename ]]; then
                     reply=("$plugin_dir" $plugin_dir/$filename)
                 elif { ! .zinit-first % "$plugin_dir" }; then
-                    +zi-log "{m} No files for compilation found"
+                    +zi-log "{m} No files to compile"
                     return 1
                 fi
             else
                 .zinit-first "$1" "$2" || {
-                    +zi-log "{m} No files for compilation found"
+                    +zi-log "{m} No files to compile"
                     return 1
                 }
             fi
@@ -1078,8 +1076,7 @@ ZINIT[EXTENDED_GLOB]=""
                 builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
                 if { ! zcompile -Uz "$first" }; then
                     +zi-log " [{ehi}failed{rst}]"
-                    +zi-log "{w} Compilation failed. Don't worry, the plugin will work also without compilation."
-                    +zi-log "{w} Consider submitting an error report to Zinit or to the plugin's author."
+                    +zi-log "{w} Failed to compile. The plugin works without it. Report it to the plugin author"
                 else
                     +zi-log " [{happy}OK{rst}]"
                 fi
@@ -1128,7 +1125,7 @@ ZINIT[EXTENDED_GLOB]=""
     typeset -a matches m
     matches=(${ZINIT[PLUGINS_DIR]}/*/*.zwc(DN))
     if [[ "${#matches[@]}" -eq "0" ]]; then
-        builtin print "No compiled plugins"
+        +zi-log "{m} No compiled plugins"
         return 0
     fi
     local cur_plugin="" uspl1 file user plugin
@@ -1143,7 +1140,7 @@ ZINIT[EXTENDED_GLOB]=""
             builtin print -r -- "$REPLY:"
             cur_plugin="$uspl1"
         fi
-        builtin print "$file"
+        builtin print -r -- "  $file"
     done
 } # ]]]
 # FUNCTION: .zinit-uncompile-plugin [[[
@@ -1178,7 +1175,7 @@ ZINIT[EXTENDED_GLOB]=""
             (( !$#quiet )) && +zi-log -n "{file}${m:t}{rst} "
         done
         if (( retval )); then
-            +zi-log " [exit code: {ehi}$retval{rst}]"
+            +zi-log " [{ehi}exit code $retval{rst}]"
         else
             +zi-log " [{happy}OK{rst}]"
         fi
@@ -1198,17 +1195,17 @@ ZINIT[EXTENDED_GLOB]=""
     builtin set --
     if (( OPTS[opt_-y,--yes] )); then
         builtin eval "${___action}"; retval=$?
-        (( OPTS[opt_-q,--quiet] )) || +zi-log -lrP "{m} Action executed (exit code: {num}${retval}{rst})"
+        (( OPTS[opt_-q,--quiet] )) || +zi-log -lrP "{m} Action run, exit code {num}${retval}{rst}"
     else
       local choice prompt
       builtin print -D -v prompt "$(+zi-log '{i} Press [{opt}Y{rst}/{opt}y{rst}] to continue: {nl}')"
       +zi-log "${___question}"
       if builtin read -qs "choice?${prompt}"; then
         builtin eval "${___action}"; retval=$?
-        +zi-log "{m} Action executed (exit code: {num}${retval}{rst})"
+        +zi-log "{m} Action run, exit code {num}${retval}{rst}"
         return 0
       else
-        +zi-log "{m} No action executed ('{opt}${choice}{rst}' not 'Y' or 'y')"
+        +zi-log "{m} No action run, {opt}${choice}{rst} is not Y or y"
         return 1
       fi
     fi
@@ -1228,7 +1225,7 @@ ZINIT[EXTENDED_GLOB]=""
     local user="${reply[-2]}" plugin="${reply[-1]}"
 
     if (( ${+commands[curl]} == 0 || ${+commands[git]} == 0 )); then
-        builtin print "${ZINIT[col-error]}curl and git are needed${ZINIT[col-rst]}"
+        +zi-log "{e} {cmd}curl{rst} and {cmd}git{rst} are required"
         return 1
     fi
 
@@ -1250,42 +1247,41 @@ ZINIT[EXTENDED_GLOB]=""
     vared -cp 'Plugin name: ' plugin
 
     if [[ "$plugin" = "_unknown" ]]; then
-        builtin print "${ZINIT[col-error]}No plugin name entered${ZINIT[col-rst]}"
+        +zi-log "{e} No plugin name entered"
         return 1
     fi
 
     plugin="${plugin//[^a-zA-Z0-9_]##/-}"
     .zinit-any-colorify-as-uspl2 "${${${(M)isorg:#(y|yes)}:+$org}:-$user}" "$plugin"
     local uspl2col="$REPLY"
-    builtin print "Plugin is $uspl2col"
+    +zi-log "{m} Plugin is $uspl2col"
 
     if .zinit-exists-physically "${${${(M)isorg:#(y|yes)}:+$org}:-$user}" "$plugin"; then
-        builtin print "${ZINIT[col-error]}Repository${ZINIT[col-rst]} $uspl2col ${ZINIT[col-error]}already exists locally${ZINIT[col-rst]}"
+        +zi-log "{e} Repository $uspl2col already exists locally"
         return 1
     fi
 
     builtin cd -q "${ZINIT[PLUGINS_DIR]}"
 
     if [[ "$user" != "_local" && -n "$user" ]]; then
-        builtin print "${ZINIT[col-info]}Creating Github repository${ZINIT[col-rst]}"
+        +zi-log "{m} Creating the GitHub repository"
         if [[ $isorg = (y|yes) ]]; then
             curl --silent -u "$user" https://api.github.com/orgs/$org/repos -d '{"name":"'"$plugin"'"}' >/dev/null
         else
             curl --silent -u "$user" https://api.github.com/user/repos -d '{"name":"'"$plugin"'"}' >/dev/null
         fi
         command git clone "https://github.com/${${${(M)isorg:#(y|yes)}:+$org}:-$user}/${plugin}.git" "${${${(M)isorg:#(y|yes)}:+$org}:-$user}---${plugin//\//---}" || {
-            builtin print "${ZINIT[col-error]}Creation of remote repository $uspl2col ${ZINIT[col-error]}failed${ZINIT[col-rst]}"
-            builtin print "${ZINIT[col-error]}Bad credentials?${ZINIT[col-rst]}"
+            +zi-log "{e} Failed to create the remote repository $uspl2col. Check the credentials"
             return 1
         }
         builtin cd -q "${${${(M)isorg:#(y|yes)}:+$org}:-$user}---${plugin//\//---}"
         command git config credential.https://github.com.username "${user}"
     else
-        builtin print "${ZINIT[col-info]}Creating local git repository${${user:+.}:-, ${ZINIT[col-pname]}free-style, without the \"_local/\" part${ZINIT[col-info]}.}${ZINIT[col-rst]}"
+        +zi-log "{m} Creating the local git repository${${user:+{rst}}:-, free-style without the _local/ part}"
         command mkdir "${user:+${user}---}${plugin//\//---}"
         builtin cd -q "${user:+${user}---}${plugin//\//---}"
         command git init || {
-            builtin print "Git repository initialization failed, aborting"
+            +zi-log "{e} Failed to initialize the git repository"
             return 1
         }
     fi
@@ -1332,17 +1328,11 @@ EOF
     command sed -i -e "s/YEAR/$year/g" template-script
 
     if [[ "$user" != "_local" && -n "$user" ]]; then
-        builtin print "Your repository is ready\!"
-        builtin print "An MIT LICENSE file has been placed - please review the " \
-                      "license terms to see if they fit your new project:"
-        builtin print "- https://choosealicense.com/"
-        builtin print "Remote repository $uspl2col set up as origin."
-        builtin print "You're in plugin's local folder, the files aren't added to git."
-        builtin print "Your next step after commiting will be:"
-        builtin print "git push -u origin master (or \`… -u origin main')"
+        +zi-log "{m} Repository ready, with $uspl2col as origin"
+        +zi-log "{m} Review the MIT LICENSE file. See {url}https://choosealicense.com{rst}"
+        +zi-log "{m} No file is added to git yet. After the first commit, run {cmd}git push -u origin main{rst}"
     else
-        builtin print "Created local $uspl2col plugin."
-        builtin print "You're in plugin's repository folder, the files aren't added to git."
+        +zi-log "{m} Created the local plugin $uspl2col. No file is added to git yet"
     fi
 } # ]]]
 
@@ -1384,7 +1374,7 @@ EOF
         setopt xtrace
     }
     (( $#o_clean && $#o_all )) && {
-        +zi-log "{e} Invalid usage: Options --all and --clean are mutually exclusive"
+        +zi-log "{e} Options {opt}--all{rst} and {opt}--clean{rst} cannot be used together"
         return 1
     }
     (( $#o_clean )) && {
@@ -1439,13 +1429,13 @@ EOF
             for f in ${(k)ZINIT[(I)STATES__*~*local/zinit]}; do
                 builtin unset "ZINIT[${f}]"
             done
-            +zi-log "{m} Delete completed with return code {num}${rc}{rst}"
+            +zi-log "{m} Delete finished with code {num}${rc}{rst}"
             return $rc
         fi
         return 1
     fi
     (( !$# )) && {
-        +zi-log "{e} Invalid usage: This command requires at least 1 plugin or snippet argument."
+        +zi-log "{e} Give at least one plugin or snippet"
         return 1
     }
     if (( $#o_yes )) || ( .zinit-prompt "Delete ${(j:, :)@}" ); then
@@ -1454,7 +1444,7 @@ EOF
             local the_id="${${i:#(%|/)*}}" filename is_snippet local_dir
             .zinit-compute-ice "$the_id" "pack" ICE2 local_dir filename is_snippet || return 1
             if [[ "$local_dir" != /* ]]; then
-                +zi-log "{w} No available plugin or snippet with the name '{b}$i{rst}'"
+                +zi-log "{w} No plugin or snippet named {b}$i{rst}"
                 return 1
             fi
             ICE2[teleid]="${ICE2[teleid]:-${ICE2[id-as]}}"
@@ -1489,7 +1479,7 @@ EOF
                 builtin unset "ZINIT[STATES__${i}]" || builtin unset "ZINIT[STATES__${ICE2[teleid]}]"
                 (( $#o_quiet )) || +zi-log "{m} Uninstalled {b}$i{rst}"
             else
-                +zi-log "{w} No available plugin or snippet with the name '{b}$i{rst}'"
+                +zi-log "{w} No plugin or snippet named {b}$i{rst}"
                 return 1
             fi
         done
@@ -1515,12 +1505,12 @@ EOF
 
     if (( is_snippet )); then
         if [[ ! -e "$local_dir" ]]; then
-            builtin print "No such snippet"
+            +zi-log "{e} No such snippet"
             return 1
         fi
     else
         if [[ ! -e "$local_dir" ]]; then
-            builtin print -r -- "No such plugin or snippet"
+            +zi-log "{e} No such plugin or snippet"
             return 1
         fi
     fi
@@ -1655,7 +1645,7 @@ EOF
             [[ -z "$key" || "$key" != "z-annex $type:"* ]] && continue
             arr=( "${(Q)${(z@)ZINIT_EXTS[$key]}[@]}" )
             (( ${+functions[${arr[6]}]} )) && { "${arr[6]}"; ((1)); } || \
-                { builtin print -rl -- "(Couldn't find the help-handler \`${arr[6]}' of the z-annex \`${arr[3]}')"; }
+                { +zi-log "{e} Help handler {func}${arr[6]}{rst} of annex {annex}${arr[3]}{rst} not found"; }
         done
     done
 
@@ -1724,10 +1714,10 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 #
 # User-action entry point.
 .zinit-list-compdef-replay() {
-    builtin print "Recorded compdefs:"
+    +zi-log "{m} Recorded compdefs"
     local cdf
     for cdf in "${ZINIT_COMPDEF_REPLAY[@]}"; do
-        builtin print "compdef ${(Q)cdf}"
+        builtin print -r -- "  compdef ${(Q)cdf}"
     done
 } # ]]]
 # FUNCTION: .zinit-list-plugins [[[
@@ -1843,7 +1833,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             builtin print -zr "zinit ice ${output[*]}; zinit "
         fi
         +zinit-deploy-message @rst
-    } || builtin print -r -- "No such plugin or snippet"
+    } || +zi-log "{e} No such plugin or snippet"
 } # ]]]
 # FUNCTION: .zinit-recently [[[
 # Shows plugins that obtained commits in specified past time.
@@ -1888,19 +1878,19 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     builtin set --
     local make_path=$___dir/Makefile mfest_path=$___dir/build/install_manifest.txt quiet='2>/dev/null 1>&2'
     if [[ -f $make_path ]] && grep '^uninstall' $make_path &> /dev/null; then
-        +zi-log -n "{m} Make uninstall... "
+        +zi-log -n "{m} Running {cmd}make uninstall{rst}"
         eval 'command make -C ${make_path:h} {prefix,{,CMAKE_INSTALL_}PREFIX}=$ZINIT[ZPFX] --ignore-errors uninstall' 2>/dev/null 1>&2
         if (( $? == 0 )); then
             +zi-log " [{happy}OK{rst}]"
         else
-            +zi-log " [{error}Failed{rst}]"
+            +zi-log " [{ehi}failed{rst}]"
         fi
     elif [[ -f $mfest_path ]]; then
-        +zi-log -n "{m} Cmake uninstall... "
+        +zi-log -n "{m} Running {cmd}cmake{rst} uninstall"
         if { command cmake --build ${mfest_path:h} --target uninstall || xargs rm -rf < "$mfest_path" } &>/dev/null ; then
             +zi-log " [{happy}OK{rst}]"
         else
-            +zi-log " [{error}Failed{rst}]"
+            +zi-log " [{ehi}failed{rst}]"
         fi
     fi
     eval 'find $ZINIT[ZPFX] -depth -type d -empty -delete' &> /dev/null
@@ -1995,8 +1985,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         if command git -C "$1" rev-parse --abbrev-ref @'{u}' &> /dev/null; then
             REPLY=$(command git -C "$1" rev-parse --abbrev-ref HEAD)
             if (( ! OPTS[opt_-q,--quiet] )); then
-                local nl=$'\n'
-                +zi-log -n "{pre}[self-update]{info} fetching latest changes from {obj}$REPLY{info} branch$nl{rst}"
+                +zi-log "{m} Fetching the latest changes from the {obj}$REPLY{rst} branch"
             fi
             # Without --prune, a stale branch such as "ci" blocks a new branch "ci/x".
             command git -C "$1" fetch --quiet --prune 2> /dev/null
@@ -2006,7 +1995,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 return 0
             fi
         fi
-        (( ! OPTS[opt_-q,--quiet] )) && +zi-log "{m} Already up to date."
+        (( ! OPTS[opt_-q,--quiet] )) && +zi-log "{m} Already up to date"
         return 1
     fi
 } # ]]]
@@ -2030,7 +2019,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         local nl=$'\n' escape=$'\x1b['
         # Warn if user is not on main (requested by maintainer)
         if [[ -n $current_branch && $current_branch != main ]]; then
-            +zi-log "{pre}[self-update]{warn} non-{obj}main{warn} branch detected: {obj}${current_branch}{warn}. Self-update will pull from the branch's configured upstream.{rst}"
+            +zi-log "{w} On branch {obj}${current_branch}{rst}, not {obj}main{rst}. Pulling from its upstream"
         fi
         local -a lines
         (
@@ -2060,7 +2049,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             }
         ) || { +zi-log "{e} Failed to update zinit"; return 1 }
         if (( ! OPTS[opt_-q,--quiet] )) {
-            +zi-log "{pre}[self-update]{info} compiling zinit via {obj}zcompile{rst}"
+            +zi-log "{m} Compiling zinit with {cmd}zcompile{rst}"
         }
         command rm -f $ZINIT[BIN_DIR]/*.zwc(DN)
         zcompile -U $ZINIT[BIN_DIR]/zinit.zsh
@@ -2071,7 +2060,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         zcompile -U $ZINIT[BIN_DIR]/zinit-additional.zsh
         zcompile -U $ZINIT[BIN_DIR]/share/git-process-output.zsh
         # Load for the current session
-        (( ! OPTS[opt_-q,--quiet] )) && +zi-log "{pre}[self-update]{info} reloading zinit for the current session{rst}"
+        (( ! OPTS[opt_-q,--quiet] )) && +zi-log "{m} Reloading zinit for this session"
 
         # +zi-log "{pre}[self-update]{info} resetting zinit repository via{rst}: {cmd}${ICE[reset]:-git reset --hard HEAD}{rst}"
         source $ZINIT[BIN_DIR]/zinit.zsh
@@ -2213,7 +2202,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     fi
 
     # Print title
-    builtin printf "${ZINIT[col-title]}Report for${ZINIT[col-rst]} %s%s plugin\n"\
+    builtin printf "${ZINIT[col-p]}Report for${ZINIT[col-rst]} %s%s plugin\n"\
             "${user:+${ZINIT[col-uname]}$user${ZINIT[col-rst]}}${${user:#(%|/)*}:+/}"\
             "${ZINIT[col-pname]}$plugin${ZINIT[col-rst]}"
 
@@ -2300,7 +2289,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     setopt  extendedglob warncreateglobal noshortloops
 
-    local entry entry2 entry3 user plugin
+    local entry entry2 entry3 user plugin time
     float -F 3 sum=0.0
     local -A sice
     local -a tmp
@@ -2330,10 +2319,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
         local attime=$(( ZINIT[$entry3] - ZINIT[START_TIME] ))
         if (( OPTS[opt_-s,--snippets] )); then
-            local time="$ZINIT[$entry] sec"
+            time="$ZINIT[$entry] sec"
             attime="${(M)attime#*.???} sec"
         else
-            local time
             builtin printf -v time '%5d ms' $(( ZINIT[$entry] * 1000 ))
             builtin printf -v attime '%5d ms' $(( attime * 1000 ))
         fi
@@ -2372,69 +2360,51 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 .zinit-show-zstatus() {
     builtin setopt localoptions nullglob extendedglob nokshglob noksharrays
 
-    local infoc="${ZINIT[col-info2]}"
+    # A package or a shallow clone has no tags.
+    local version=$(command git --git-dir=${ZINIT[BIN_DIR]:A}/.git describe --tags 2>/dev/null)
+    +zi-log "{b}Zinit:{rst}"
+    +zi-log " Version: {num}${version:-v$(<$ZINIT[BIN_DIR]/VERSION)}{rst}"
+    +zi-log " Zsh: {num}$ZSH_VERSION{rst}"
+    +zi-log " OS/Arch: ${OSTYPE}/${CPUTYPE}"
+    +zi-log " Home Dir: {file}${ZINIT[HOME_DIR]}{rst}"
+    +zi-log " Bin Dir: {file}${ZINIT[BIN_DIR]}{rst}"
+    +zi-log " Plugins Dir: {file}${ZINIT[PLUGINS_DIR]}{rst}"
+    +zi-log " Completions Dir: {file}${ZINIT[COMPLETIONS_DIR]}{rst}"
 
-    +zi-log "Zinit's main directory: {file}${ZINIT[HOME_DIR]}{rst}"
-    +zi-log "Zinit's binary directory: {file}${ZINIT[BIN_DIR]}{rst}"
-    +zi-log "Plugin directory: {file}${ZINIT[PLUGINS_DIR]}{rst}"
-    +zi-log "Completions directory: {file}${ZINIT[COMPLETIONS_DIR]}{rst}"
-
-    # Without _zlocal/zinit
-    +zi-log "Loaded plugins: {num}$(( ${#ZINIT_REGISTERED_PLUGINS[@]} - 1 )){rst}"
-
-    # Count light-loaded plugins
-    integer light=0
+    integer light=0 compiled=0
     local s
     for s in "${(@v)ZINIT[(I)STATES__*]}"; do
         [[ "$s" = 1 ]] && (( light ++ ))
     done
-    # Without _zlocal/zinit
-    +zi-log "Light loaded: {num}$(( light - 1 )){rst}"
-
-    # Downloaded plugins, without _zlocal/zinit, custom
-    typeset -a plugins
+    local -a plugins completions
     plugins=( "${ZINIT[PLUGINS_DIR]}"/*(DN-/) )
-    +zi-log "Downloaded plugins: {num}$(( ${#plugins} - 1 )){rst}"
+    completions=( ${ZINIT[PLUGINS_DIR]}/*/*.zwc(DN:h) )
+    compiled=${#${(@u)completions}}
 
-    # Number of enabled completions, with _zlocal/zinit
-    typeset -a completions
+    # The counts leave out _local/zinit
+    builtin print
+    +zi-log "{b}Plugins:{rst}"
+    +zi-log " Loaded: {num}$(( ${#ZINIT_REGISTERED_PLUGINS[@]} - 1 )){rst}"
+    +zi-log "  Light: {num}$(( light - 1 )){rst}"
+    +zi-log " Downloaded: {num}$(( ${#plugins} - 1 )){rst}"
+    +zi-log " Compiled: {num}$compiled{rst}"
+
+    builtin print
+    +zi-log "{b}Completions:{rst}"
     completions=( "${ZINIT[COMPLETIONS_DIR]}"/_[^_.]*~*.zwc(DN) )
-    +zi-log "Enabled completions: {num}${#completions[@]}{rst}"
-
-    # Number of disabled completions, with _zlocal/zinit
+    +zi-log " Enabled: {num}${#completions[@]}{rst}"
     completions=( "${ZINIT[COMPLETIONS_DIR]}"/[^_.]*~*.zwc(DN) )
-    +zi-log "Disabled completions: {num}${#completions[@]}{rst}"
-
-    # Number of completions existing in all plugins
+    +zi-log " Disabled: {num}${#completions[@]}{rst}"
     completions=( "${ZINIT[PLUGINS_DIR]}"/*/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN) )
-    +zi-log "Completions available overall: {num}${#completions[@]}{rst}"
+    +zi-log " Available: {num}${#completions[@]}{rst}"
 
-    # Enumerate snippets loaded
-    # }, ${infoc}{rst}", j:, :, {msg}"$'\e[0m, +zi-log h
-    +zi-log -n "Snippets loaded: "
+    builtin print
+    +zi-log "{b}Snippets:{rst}"
+    +zi-log " Loaded: {num}${#ZINIT_SNIPPETS}{rst}"
     local sni
     for sni in ${(onv)ZINIT_SNIPPETS[@]}; do
-        +zi-log -n "{url}${sni% <[^>]#>}{rst} ${(M)sni%<[^>]##>}, "
+        +zi-log "  {url}${sni% <[^>]#>}{rst} ${(M)sni%<[^>]##>}"
     done
-    [[ -z $sni ]] && builtin print -n " "
-    builtin print '\b\b  '
-
-    # Number of compiled plugins
-    typeset -a matches m
-    integer count=0
-    matches=( ${ZINIT[PLUGINS_DIR]}/*/*.zwc(DN) )
-
-    local cur_plugin="" uspl1
-    for m in "${matches[@]}"; do
-        uspl1="${${m:h}:t}"
-
-        if [[ "$cur_plugin" != "$uspl1" ]]; then
-            (( count ++ ))
-            cur_plugin="$uspl1"
-        fi
-    done
-
-    +zi-log "Compiled plugins: {num}$count{rst}"
 } # ]]]
 
 # FUNCTION: .zinit-stress [[[
@@ -2455,7 +2425,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     .zinit-exists-physically-message "$user" "$plugin" || return 1
 
     .zinit-first "$1" "$2" || {
-        builtin print "${ZINIT[col-error]}No source file found, cannot stress${ZINIT[col-rst]}"
+        +zi-log "{e} No source file to stress"
         return 1
     }
 
@@ -2476,11 +2446,11 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         builtin unsetopt shglob kshglob
         for i in "${ZINIT_STRESS_TEST_OPTIONS[@]}"; do
             builtin setopt "$i"
-            builtin print -n "Stress-testing ${fname:t} for option $i "
+            +zi-log -n "{m} Stress-testing {file}${fname:t}{rst} for option {opt}$i{rst}"
             zcompile -UR "$fname" 2>/dev/null && {
-                builtin print "[${ZINIT[col-success]}Success${ZINIT[col-rst]}]"
+                +zi-log " [{happy}OK{rst}]"
             } || {
-                builtin print "[${ZINIT[col-failure]}Fail${ZINIT[col-rst]}]"
+                +zi-log " [{ehi}failed{rst}]"
             }
             builtin unsetopt "$i"
         done
@@ -2542,7 +2512,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     (( ${#tmp} > 1 && ${#tmp} % 2 == 0 )) && sice=( "${(Q)tmp[@]}" ) || sice=()
 
     if [[ -n ${sice[ps-on-unload]} ]]; then
-        (( quiet )) || builtin print -r "Running plugin's provided unload code: ${ZINIT[col-info]}${sice[ps-on-unload][1,50]}${sice[ps-on-unload][51]:+…}${ZINIT[col-rst]}"
+        (( quiet )) || +zi-log "{m} Running the plugin unload code {info}${sice[ps-on-unload][1,50]}${sice[ps-on-unload][51]:+…}{rst}"
         local ___oldcd="$PWD" ___oldoldpwd="$OLDPWD"
         .zinit-cd-quiet "$___dir"
         # Hide zinit's internal positional parameters from the eval'd ice.
@@ -2574,44 +2544,44 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             if [[ -n "$sw_arr3" ]]; then
                 () {
                     builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
-                    (( quiet )) || builtin print -r "Restoring bindkey ${${(q)sw_arr1}//(#m)\\[\^\?\]\[\)\(\'\"\}\{\`]/${MATCH#\\}} $sw_arr3 ${ZINIT[col-info]}in map ${ZINIT[col-rst]}$sw_arr5"
+                    (( quiet )) || +zi-log "{m} Restoring bindkey ${${(q)sw_arr1}//(#m)\\[\^\?\]\[\)\(\'\"\}\{\`]/${MATCH#\\}} $sw_arr3 {info}in map {rst}$sw_arr5"
                 }
                 bindkey -M "$sw_arr5" "$sw_arr1" "$sw_arr3"
             else
-                (( quiet )) || builtin print -r "Deleting bindkey ${(q)sw_arr1} $sw_arr2 ${ZINIT[col-info]}in map ${ZINIT[col-rst]}$sw_arr5"
+                (( quiet )) || +zi-log "{m} Deleting bindkey ${(q)sw_arr1} $sw_arr2 {info}in map {rst}$sw_arr5"
                 bindkey -M "$sw_arr5" -r "$sw_arr1"
             fi
         elif [[ "$sw_arr4" = "-M" && "$sw_arr6" = "-R" ]]; then
             if [[ -n "$sw_arr3" ]]; then
-                (( quiet )) || builtin print -r "Restoring ${ZINIT[col-info]}range${ZINIT[col-rst]} bindkey ${(q)sw_arr1} $sw_arr3 ${ZINIT[col-info]}in map ${ZINIT[col-rst]}$sw_arr5"
+                (( quiet )) || +zi-log "{m} Restoring {info}range{rst} bindkey ${(q)sw_arr1} $sw_arr3 {info}in map {rst}$sw_arr5"
                 bindkey -RM "$sw_arr5" "$sw_arr1" "$sw_arr3"
             else
-                (( quiet )) || builtin print -r "Deleting ${ZINIT[col-info]}range${ZINIT[col-rst]} bindkey ${(q)sw_arr1} $sw_arr2 ${ZINIT[col-info]}in map ${ZINIT[col-rst]}$sw_arr5"
+                (( quiet )) || +zi-log "{m} Deleting {info}range{rst} bindkey ${(q)sw_arr1} $sw_arr2 {info}in map {rst}$sw_arr5"
                 bindkey -M "$sw_arr5" -Rr "$sw_arr1"
             fi
         elif [[ "$sw_arr4" != "-M" && "$sw_arr6" = "-R" ]]; then
             if [[ -n "$sw_arr3" ]]; then
-                (( quiet )) || builtin print -r "Restoring ${ZINIT[col-info]}range${ZINIT[col-rst]} bindkey ${(q)sw_arr1} $sw_arr3"
+                (( quiet )) || +zi-log "{m} Restoring {info}range{rst} bindkey ${(q)sw_arr1} $sw_arr3"
                 bindkey -R "$sw_arr1" "$sw_arr3"
             else
-                (( quiet )) || builtin print -r "Deleting ${ZINIT[col-info]}range${ZINIT[col-rst]} bindkey ${(q)sw_arr1} $sw_arr2"
+                (( quiet )) || +zi-log "{m} Deleting {info}range{rst} bindkey ${(q)sw_arr1} $sw_arr2"
                 bindkey -Rr "$sw_arr1"
             fi
         elif [[ "$sw_arr4" = "-A" ]]; then
-            (( quiet )) || builtin print -r "Linking backup-\`main' keymap \`$sw_arr5' back to \`main'"
+            (( quiet )) || +zi-log "{m} Linking backup-main keymap $sw_arr5 back to main"
             bindkey -A "$sw_arr5" "main"
         elif [[ "$sw_arr4" = "-N" ]]; then
-            (( quiet )) || builtin print -r "Deleting keymap \`$sw_arr5'"
+            (( quiet )) || +zi-log "{m} Deleting keymap $sw_arr5"
             bindkey -D "$sw_arr5"
         else
             if [[ -n "$sw_arr3" ]]; then
                 () {
                     builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
-                    (( quiet )) || builtin print -r "Restoring bindkey ${${(q)sw_arr1}//(#m)\\[\^\?\]\[\)\(\'\"\}\{\`]/${MATCH#\\}} $sw_arr3"
+                    (( quiet )) || +zi-log "{m} Restoring bindkey ${${(q)sw_arr1}//(#m)\\[\^\?\]\[\)\(\'\"\}\{\`]/${MATCH#\\}} $sw_arr3"
                 }
                 bindkey "$sw_arr1" "$sw_arr3"
             else
-                (( quiet )) || builtin print -r "Deleting bindkey ${(q)sw_arr1} $sw_arr2"
+                (( quiet )) || +zi-log "{m} Deleting bindkey ${(q)sw_arr1} $sw_arr2"
                 bindkey -r "$sw_arr1"
             fi
         fi
@@ -2633,7 +2603,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         local ps_arr1="${(Q)ps_arr[1-correct]}"
         local ps_arr2="${(Q)ps_arr[2-correct]}"
 
-        (( quiet )) || builtin print "Deleting zstyle $ps_arr1 $ps_arr2"
+        (( quiet )) || +zi-log "{m} Deleting zstyle $ps_arr1 $ps_arr2"
 
         zstyle -d "$ps_arr1" "$ps_arr2"
     done
@@ -2654,10 +2624,10 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             [[ "$k" = "physical" ]] && continue
 
             if [[ "${opts[$k]}" = "on" ]]; then
-                (( quiet )) || builtin print "Setting option $k"
+                (( quiet )) || +zi-log "{m} Setting option $k"
                 builtin setopt "$k"
             else
-                (( quiet )) || builtin print "Unsetting option $k"
+                (( quiet )) || +zi-log "{m} Unsetting option $k"
                 builtin unsetopt "$k"
             fi
         done
@@ -2681,34 +2651,34 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
         if [[ "$nv_arr3" = "-s" ]]; then
             if [[ -n "$nv_arr2" ]]; then
-                (( quiet )) || builtin print "Restoring ${ZINIT[col-info]}suffix${ZINIT[col-rst]} alias ${nv_arr1}=${nv_arr2}"
+                (( quiet )) || +zi-log "{m} Restoring {info}suffix{rst} alias ${nv_arr1}=${nv_arr2}"
                 alias "$nv_arr1" &> /dev/null && unalias -s -- "$nv_arr1"
                 alias -s -- "${nv_arr1}=${nv_arr2}"
             else
                 (( quiet )) || alias "$nv_arr1" &> /dev/null && {
-                    builtin print "Removing ${ZINIT[col-info]}suffix${ZINIT[col-rst]} alias ${nv_arr1}"
+                    +zi-log "{m} Removing {info}suffix{rst} alias ${nv_arr1}"
                     unalias -s -- "$nv_arr1"
                 }
             fi
         elif [[ "$nv_arr3" = "-g" ]]; then
             if [[ -n "$nv_arr2" ]]; then
-                (( quiet )) || builtin print "Restoring ${ZINIT[col-info]}global${ZINIT[col-rst]} alias ${nv_arr1}=${nv_arr2}"
+                (( quiet )) || +zi-log "{m} Restoring {info}global{rst} alias ${nv_arr1}=${nv_arr2}"
                 alias "$nv_arr1" &> /dev/null && unalias -g -- "$nv_arr1"
                 alias -g -- "${nv_arr1}=${nv_arr2}"
             else
                 (( quiet )) || alias "$nv_arr1" &> /dev/null && {
-                    builtin print "Removing ${ZINIT[col-info]}global${ZINIT[col-rst]} alias ${nv_arr1}"
+                    +zi-log "{m} Removing {info}global{rst} alias ${nv_arr1}"
                     unalias -- "${(q)nv_arr1}"
                 }
             fi
         else
             if [[ -n "$nv_arr2" ]]; then
-                (( quiet )) || builtin print "Restoring alias ${nv_arr1}=${nv_arr2}"
+                (( quiet )) || +zi-log "{m} Restoring alias ${nv_arr1}=${nv_arr2}"
                 alias "$nv_arr1" &> /dev/null && unalias -- "$nv_arr1"
                 alias -- "${nv_arr1}=${nv_arr2}"
             else
                 (( quiet )) || alias "$nv_arr1" &> /dev/null && {
-                    builtin print "Removing alias ${nv_arr1}"
+                    +zi-log "{m} Removing alias ${nv_arr1}"
                     unalias -- "$nv_arr1"
                 }
             fi
@@ -2767,10 +2737,10 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 done
                 if [[ -n "$to_process_plugin" ]]; then
                     if (( !found_idx && !found_idx2 )); then
-                        (( quiet )) || builtin print "Problem (1) during handling of widget \`$orig_saved1' (contents: $orig_saved2)"
+                        (( quiet )) || +zi-log "{w} Failed to restore widget $orig_saved1 with contents $orig_saved2"
                         continue
                     fi
-                    (( quiet )) || builtin print "Chaining widget \`$orig_saved1' to plugin $oth_uspl2"
+                    (( quiet )) || +zi-log "{m} Chaining widget $orig_saved1 to plugin $oth_uspl2"
                     local -a oth_orig_saved
                     if (( found_idx )) {
                         oth_orig_saved=( "${(z)${(Q)entry_splitted[found_idx]}}" )
@@ -2795,13 +2765,13 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                             [[ ${match[1]} != \$* ]] && match[1]="${match[1]%\}}"
                             eval "local oth_prefix_uspl2_X=\"${match[1]}\""
                             if [[ "${widgets[$prefix_X]}" = builtin ]]; then
-                                (( quiet )) || builtin print "Builtin-restoring widget \`$oth_prefix_uspl2_X' ($oth_uspl2)"
+                                (( quiet )) || +zi-log "{m} Builtin-restoring widget $oth_prefix_uspl2_X ($oth_uspl2)"
                                 zle -A ".${prefix_X#.}" "$oth_prefix_uspl2_X"
                             elif [[ "${widgets[$prefix_X]}" = completion:* ]]; then
-                                (( quiet )) || builtin print "Chain*-restoring widget \`$oth_prefix_uspl2_X' ($oth_uspl2)"
+                                (( quiet )) || +zi-log "{m} Chain*-restoring widget $oth_prefix_uspl2_X ($oth_uspl2)"
                                 zle -C "$oth_prefix_uspl2_X" "${(@)${(@s.:.)${orig_saved3#user:}}[2,3]}"
                             else
-                                (( quiet )) || builtin print "Chain-restoring widget \`$oth_prefix_uspl2_X' ($oth_uspl2)"
+                                (( quiet )) || +zi-log "{m} Chain-restoring widget $oth_prefix_uspl2_X ($oth_uspl2)"
                                 zle -N "$oth_prefix_uspl2_X" "${widgets[$prefix_X]#user:}"
                             fi
                         fi
@@ -2810,7 +2780,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                         # functions[$oth_fun]="${functions[$oth_fun]//[^\{[:space:]]#$orig_saved1/${match[1]}}"
                     fi
                 else
-                    (( quiet )) || builtin print "Restoring Zle widget $orig_saved1"
+                    (( quiet )) || +zi-log "{m} Restoring Zle widget $orig_saved1"
                     if [[ "$orig_saved3" = builtin ]]; then
                         zle -A ".$orig_saved1" "$orig_saved1"
                     elif [[ "$orig_saved3" = completion:* ]]; then
@@ -2820,7 +2790,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                     fi
                 fi
             else
-                (( quiet )) || builtin print "Problem (2) during handling of widget \`$orig_saved1' (contents: $orig_saved2)"
+                (( quiet )) || +zi-log "{w} Failed to restore widget $orig_saved1 with contents $orig_saved2"
             fi
         done
     }
@@ -2832,13 +2802,13 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         [[ -z "$wid" ]] && continue
         wid="${(Q)wid}"
         if [[ -n "${skip_delete[(r)$wid]}" ]]; then
-            builtin print "Would delete $wid"
+            +zi-log "{m} Would delete $wid"
             continue
         fi
         if [[ "${ZINIT_ZLE_HOOKS_LIST[$wid]}" = "1" ]]; then
-            (( quiet )) || builtin print "Removing Zle hook \`$wid'"
+            (( quiet )) || +zi-log "{m} Removing Zle hook $wid"
         else
-            (( quiet )) || builtin print "Removing Zle widget \`$wid'"
+            (( quiet )) || +zi-log "{m} Removing Zle widget $wid"
         fi
         zle -D "$wid"
     done
@@ -2851,7 +2821,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     for f in "${(on)func[@]}"; do
         [[ -z "$f" ]] && continue
         f="${(Q)f}"
-        (( quiet )) || builtin print "Deleting function $f"
+        (( quiet )) || +zi-log "{m} Deleting function $f"
         (( ${+functions[$f]} )) && unfunction -- "$f"
         (( ${+precmd_functions} )) && precmd_functions=( ${precmd_functions[@]:#$f} )
         (( ${+preexec_functions} )) && preexec_functions=( ${preexec_functions[@]:#$f} )
@@ -2870,8 +2840,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         if [[ -z "${elem[(r)${(q)p}]}" ]] {
             new+=( "$p" )
         } else {
-            (( quiet )) || builtin print "Removing PATH element ${ZINIT[col-info]}$p${ZINIT[col-rst]}"
-            [[ -d "$p" ]] || (( quiet )) || builtin print "${ZINIT[col-error]}Warning:${ZINIT[col-rst]} it didn't exist on disk"
+            (( quiet )) || +zi-log "{m} Removing PATH element {info}$p{rst}"
+            [[ -d "$p" ]] || (( quiet )) || +zi-log "{w} It did not exist on disk"
         }
     done
     path=( "${new[@]}" )
@@ -2883,8 +2853,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         if [[ -z "${elem[(r)${(q)p}]}" ]] {
             new+=( "$p" )
         } else {
-            (( quiet )) || builtin print "Removing FPATH element ${ZINIT[col-info]}$p${ZINIT[col-rst]}"
-            [[ -d "$p" ]] || (( quiet )) || builtin print "${ZINIT[col-error]}Warning:${ZINIT[col-rst]} it didn't exist on disk"
+            (( quiet )) || +zi-log "{m} Removing FPATH element {info}$p{rst}"
+            [[ -d "$p" ]] || (( quiet )) || +zi-log "{w} It did not exist on disk"
         }
     }
     fpath=( "${new[@]}" )
@@ -2936,11 +2906,11 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                         fi
                     done
                     if (( !found )); then
-                        (( quiet )) || builtin print "Unsetting variable $k"
+                        (( quiet )) || +zi-log "{m} Unsetting variable $k"
                         # checked that 4.3.17 does support "--"; cannot be parameter starting with "-" but let's defensively use "--" here
                         unset -- "$k"
                     else
-                        builtin print "Skipping unset of variable $k (whitelist)"
+                        +zi-log "{m} Skipping unset of variable $k (whitelist)"
                     fi
                 fi
             fi
@@ -2951,11 +2921,11 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     if [[ "$uspl2" = "_dtrace/_dtrace" ]]; then
         .zinit-debug-clear
     else
-        (( quiet )) || builtin print "Unregistering plugin $uspl2col"
+        (( quiet )) || +zi-log "{m} Unregistering plugin $uspl2col"
         .zinit-unregister-plugin "$user" "$plugin" "${sice[teleid]}"
         zsh_loaded_plugins[${zsh_loaded_plugins[(i)$user${${user:#(%|/)*}:+/}$plugin]}]=()  # Support Zsh plugin standard
         .zinit-clear-report-for "$user" "$plugin"
-        (( quiet )) || builtin print "Plugin's report saved to \$LASTREPORT"
+        (( quiet )) || +zi-log "{m} Report saved to {var}\$LASTREPORT{rst}"
     fi
 } # ]]]
 
@@ -3029,9 +2999,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                         if [[ -d $repo/.git && $uspl = _local---* ]] {
                             +zi-log "{m} Skipping local plugin {happy}$id_as{rst}"
                         } elif [[ -d $repo/.git ]] {
-                            +zi-log "{w} $id_as has no remote, skipping"
+                            +zi-log "{w} {pid}$id_as{rst} has no remote, skipped"
                         } else {
-                            +zi-log "{w} $id_as is not a git repository or a release, skipping"
+                            +zi-log "{w} {pid}$id_as{rst} is not a git repository or a release, skipped"
                         }
                     } >! $PUFILE
                     PUSkipFiles+=( $PUFILE )
@@ -3183,7 +3153,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         if [[ ${#${(M)config[@]:#\[remote[[:blank:]]*\]}} -eq 0 ]]; then
             (( !OPTS[opt_-q,--quiet] )) && {
                 [[ $id_as = _local/* ]] && +zi-log "{m} Skipping local plugin {happy}$id_as{rst}" || \
-                    +zi-log "{w} $id_as has no remote, skipping"
+                    +zi-log "{w} {pid}$id_as{rst} has no remote, skipped"
             }
             return 1
         fi
@@ -3237,7 +3207,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             # --reset reinstalls a release, also when it is up to date.
             (( OPTS[opt_-r,--reset] )) && ZINIT[annex-multi-flag:pull-active]=2
             if (( ZINIT[annex-multi-flag:pull-active] <= 1 && !OPTS[opt_-q,--quiet] )) {
-                builtin print -r -- "  already up to date${version:+ ($version)}"
+                +zi-log "{m} Already up to date${version:+ ({version}$version{rst})}"
             }
         }
 
@@ -3310,7 +3280,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                               } || builtin print
                               +zi-log "{i} Updating {happy}$id_as{rst}"
                           }
-                          builtin print -r -- "  $(command git rev-parse --short HEAD) -> $(command git rev-parse --short ${pin:-FETCH_HEAD})"
+                          +zi-log "{m} Version {version}$(command git rev-parse --short HEAD){rst} -> {version}$(command git rev-parse --short ${pin:-FETCH_HEAD}){rst}"
                       }
                       builtin print $line
                   }
@@ -3390,7 +3360,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 }
             ); then
                 (( ZINIT[annex-multi-flag:pull-active] <= 1 && !OPTS[opt_-q,--quiet] )) && \
-                    builtin print -r -- "  already up to date"
+                    +zi-log "{m} Already up to date"
             else
                 retval=$?
             fi
@@ -3398,9 +3368,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         if (( has_hook_ices )) {
             if (( !OPTS[opt_-q,--quiet] && ZINIT[annex-multi-flag:pull-active] == 1 )) {
                 if (( ${+ice[run-atpull]} )); then
-                    +zi-log "{m} Running post-update hooks (run-atpull ice)"
+                    +zi-log "{m} Running post-update hooks for the {ice}run-atpull{rst} ice"
                 else
-                    +zi-log "{m} Running post-update hooks (-u/--urge)"
+                    +zi-log "{m} Running post-update hooks for {opt}--urge{rst}"
                 fi
             }
         }
@@ -3603,7 +3573,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     if [[ $st = status ]]; then
         (( !OPTS[opt_-q,--quiet] )) && \
-            +zi-log "{info}Note:{rst} status done also for unloaded plugins"
+            +zi-log "{m} Status also covers unloaded plugins"
     else
         (( !OPTS[opt_-q,--quiet] )) && \
             +zi-log "{m} Updating all plugins, including unloaded ones"
@@ -3628,7 +3598,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 if (( !OPTS[opt_-q,--quiet] )) {
                     [[ $pd = _local---* ]] && \
                         +zi-log "{m} Skipping local plugin {happy}$id_as{rst}" || \
-                        +zi-log "{w} $id_as has no remote, skipping"
+                        +zi-log "{w} {pid}$id_as{rst} has no remote, skipped"
                 }
                 continue
             fi
@@ -3640,12 +3610,12 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         # Must be a git repository or a binary release
         if [[ ! -d $repo/.git && ! -f $repo/._zinit/is_release ]]; then
             (( !OPTS[opt_-q,--quiet] )) && \
-                +zi-log "{w} $id_as is not a git repository or a release, skipping"
+                +zi-log "{w} {pid}$id_as{rst} is not a git repository or a release, skipped"
             continue
         fi
 
         if [[ $st = status ]]; then
-            builtin print "\nStatus for plugin $REPLY"
+            +zi-log "{nl}{i} Status for plugin $REPLY"
             ( builtin cd -q "$repo"; command git status )
         else
             (( OPTS[opt_-q,--quiet] )) && builtin print -n .
@@ -3698,13 +3668,13 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     if [[ "$st" = "status" ]]; then
         if (( ${+ICE2[svn]} )); then
-            builtin print -r -- "${ZINIT[col-info]}Status for ${${${local_dir:h}:t}##*--}/${local_dir:t}${ZINIT[col-rst]}"
+            +zi-log "{i} Status for {pid}${${${local_dir:h}:t}##*--}/${local_dir:t}{rst}"
             ( builtin cd -q "$local_dir"
               if [[ -d .git ]] { command git --no-pager diff --stat } else { command svn status -vu } )
             retval=$?
             builtin print
         else
-            builtin print -r -- "${ZINIT[col-info]}Status for ${${local_dir:h}##*--}/$filename${ZINIT[col-rst]}"
+            +zi-log "{i} Status for {pid}${${local_dir:h}##*--}/$filename{rst}"
             ( builtin cd -q "$local_dir"; command ls -lth $filename )
             retval=$?
             builtin print
