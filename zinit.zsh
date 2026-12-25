@@ -2708,7 +2708,7 @@ zinit() {
         --verbose  opt_-v,--verbose
         -r         opt_-r,--reset:"Reset the repository before updating (or remove the files for single-file snippets and gh-r plugins)."
         --reset    opt_-r,--reset
-        -a         opt_-a,--all:"delete:[Delete {hi}all{rst} plugins and snippets.] update:[Update {b-lhi}all{rst} plugins and snippets.]"
+        -a         opt_-a,--all:"delete:[Delete {hi}all{rst} plugins and snippets.] update:[Update {b-lhi}all{rst} plugins and snippets.] times:[Show both the load times and the loading moments.]"
         --all      opt_-a,--all
         -c         opt_-c,--clean:"Delete {b-lhi}only{rst} the {b-lhi}currently-not loaded{rst} plugins and snippets."
         --clean    opt_-c,--clean
@@ -2720,6 +2720,7 @@ zinit() {
         --parallel opt_-p,--parallel
         -s         opt_-s,--snippets:"snippets:[Update only snippets (i.e.: skip updating plugins).] times:[Show times in seconds instead of milliseconds.]"
         --snippets opt_-s,--snippets
+        --seconds  opt_-s,--snippets
         -L         opt_-l,--plugins:"Update only plugins (i.e.: skip updating snippets)."
         --plugins  opt_-l,--plugins
         -h         opt_-h,--help:"Show this help message."
@@ -2742,8 +2743,9 @@ zinit() {
         delete      "--all|--clean|--help|--quiet|--yes|-a|-c|-h|-q|-y"
         env-whitelist "--help|--verbose|-h|-v"
         light         "--help|-b|-h"
+        load          "--help|-h"
         snippet       "--command|--force|--help|-f|-h|-x"
-        times         "--help|-h|-m|-s"
+        times         "--all|--help|--moments|--seconds|-a|-h|-m|-s"
         self-update   "--help|--no-pager|--quiet|-h|-n|-q"
         unload        "--help|--quiet|-h|-q"
         update        "--all|--help|--no-pager|--parallel|--plugins|--quiet|--reset|--snippets|--urge|--verbose|-L|-a|-h|-n|-p|-q|-r|-s|-u|-v"

@@ -2284,12 +2284,12 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     setopt  extendedglob warncreateglobal noshortloops
 
-    local opt="$1 $2 $3" entry entry2 entry3 user plugin
+    local entry entry2 entry3 user plugin
     float -F 3 sum=0.0
     local -A sice
     local -a tmp
 
-    [[ "$opt" = *-[a-z]#m[a-z]#* ]] && \
+    (( OPTS[opt_-m,--moments] )) && \
         { builtin print "Plugin loading moments (relative to the first prompt):"; ((1)); } || \
         builtin print "Plugin loading times:"
 
@@ -2313,19 +2313,20 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         fi
 
         local attime=$(( ZINIT[$entry3] - ZINIT[START_TIME] ))
-        if [[ "$opt" = *-[a-z]#s[a-z]#* ]]; then
+        if (( OPTS[opt_-s,--snippets] )); then
             local time="$ZINIT[$entry] sec"
             attime="${(M)attime#*.???} sec"
         else
-            local time="${(l:5:: :)$(( ZINIT[$entry] * 1000 ))%%[,.]*} ms"
-            attime="${(l:5:: :)$(( attime * 1000 ))%%[,.]*} ms"
+            local time
+            builtin printf -v time '%5d ms' $(( ZINIT[$entry] * 1000 ))
+            builtin printf -v attime '%5d ms' $(( attime * 1000 ))
         fi
         [[ -z $EPOCHREALTIME ]] && attime="<no zsh/datetime module → no time data>"
 
         local line="$time"
-        if [[ "$opt" = *-[a-z]#m[a-z]#* ]]; then
+        if (( OPTS[opt_-m,--moments] )); then
             line="$attime"
-        elif [[ "$opt" = *-[a-z]#a[a-z]#* ]]; then
+        elif (( OPTS[opt_-a,--all] )); then
             line="$attime $line"
         fi
 

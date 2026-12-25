@@ -437,6 +437,14 @@
   assert $state equals 1
 }
 
+@test 'times: shows moments and load times' {
+  ZINIT+=( TIME_1_u---p 0.5 AT_TIME_1_u---p 1200 START_TIME 1000 )
+  run zinit times --all
+  assert "$(strip_ansi "$output")" contains '200000 ms   500 ms - u/p'
+  run zinit times --seconds
+  assert "$(strip_ansi "$output")" contains '0.5 sec - u/p'
+}
+
 @test 'gh-r: selects a release asset for the host' {
   (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
   # pick <system> <machine> <asset>... prints the name of the selected asset
