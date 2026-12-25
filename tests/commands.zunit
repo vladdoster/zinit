@@ -389,6 +389,26 @@
   assert "$(strip_ansi "$output")" contains 'par.zsh'
 }
 
+@test 'gh-r: update installs a new file of a moving tag' {
+  (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
+  local meta=$ZINIT[PLUGINS_DIR]/o---tool/._zinit asset=/o/tool/releases/download/nightly/tool
+  command mkdir -p $meta
+  print gh-r > $meta/from; print nightly > $meta/ver; print null > $meta/as
+  print o/tool > $meta/teleid; print $asset > $meta/is_release; print sha256:aa > $meta/digest
+  .zinit-download-file-stdout() {
+    [[ $1 = *.sig ]] && return 1
+    [[ $1 = */expanded_assets/* ]] && print -r -- "<a href=\"$asset\"> <b value=\"sha256:$digest\">" || print new
+  }
+  local digest=aa
+  run zinit update o/tool
+  assert "$output" contains 'already up to date'
+  digest=bb
+  run zinit update o/tool
+  assert "$(<$meta/digest)" same_as 'sha256:bb'
+  assert "$(<$ZINIT[PLUGINS_DIR]/o---tool/tool)" same_as 'new'
+  command rm -rf $ZINIT[PLUGINS_DIR]/o---tool
+}
+
 @test 'gh-r: selects a release asset for the host' {
   (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
   # pick <system> <machine> <asset>... prints the name of the selected asset

@@ -3049,7 +3049,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     known=(
         ${(s.|.)ZINIT[ice-list]//\\/}
         ${(@)${(@Akons:|:)${ZINIT_EXTS[ice-mods]//\'\'/}}/(#s)<->-/}
-        mode url url_rsvd is_release{,2,3,4,5}
+        mode url url_rsvd {is_release,digest}{,2,3,4,5}
     )
     saved=( $2/._zinit/*(N.:t) )
     saved=( ${saved:|known} )
@@ -3178,6 +3178,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         }
 
         (( ${+functions[.zinit-setup-plugin-dir]} )) || builtin source ${ZINIT[BIN_DIR]}"/zinit-install.zsh"
+        local -a reply_digests
         if [[ $ice[from] == (gh-r|github-rel) ]] {
             {
                 ICE=( "${(kv)ice[@]}" )
@@ -3194,7 +3195,11 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             for REPLY ( $reply ) {
                 count+=1
                 local version=${REPLY/(#b)(\/[^\/]##)(#c4,4)\/([^\/]##)*/${match[2]}}
-                if [[ ${ice[is_release${count:#1}]} = $REPLY ]] {
+                # The URL of a moving tag, e.g. ver'nightly', does not change with a new file.
+                local new_digest=$reply_digests[count] old_digest=
+                [[ -r $local_dir/._zinit/digest${count:#1} ]] && old_digest=$(<$local_dir/._zinit/digest${count:#1})
+                [[ -z $old_digest && ( -z ${ice[ver]} || ${ice[ver]} = *[0-9]* ) ]] && old_digest=$new_digest
+                if [[ ${ice[is_release${count:#1}]} = $REPLY && ( -z $new_digest || $old_digest = $new_digest ) ]] {
                     (( ${+ice[run-atpull]} || OPTS[opt_-u,--urge] )) && \
                         ZINIT[annex-multi-flag:pull-active]=1 || \
                         ZINIT[annex-multi-flag:pull-active]=0

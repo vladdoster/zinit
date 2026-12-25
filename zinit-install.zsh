@@ -412,6 +412,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                     # Record the version only after extraction, so an interrupted update retries.
                     builtin print -r -- $url >! ._zinit/url || return 3
                     builtin print -r -- $release >! ._zinit/is_release${count:#1} || return 4
+                    builtin print -r -- $reply_digests[count] >! ._zinit/digest${count:#1} || return 4
                 }
                 return $?
             ) || {
@@ -1558,8 +1559,15 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     +zi-log "{e} {b}gh-r{rst}: Could not determine tag version, cannot use bpick\"src\"."
     return 1
   fi
-  init_list=( ${(@f)"$( { .zinit-download-file-stdout $url || .zinit-download-file-stdout $url 1; } 2>/dev/null | command grep -i -o 'href=./'$user'/'$plugin'/releases/download/[^"]\+')"} )
-  init_list=(${(L)init_list[@]#href=?})
+  # Each link comes before the digest of its file.
+  local -A digests
+  local line
+  for line in ${(@f)"$( { .zinit-download-file-stdout $url || .zinit-download-file-stdout $url 1; } 2>/dev/null | command grep -i -o -e 'href=./'$user'/'$plugin'/releases/download/[^"]\+' -e 'value="sha256:[0-9a-f]\+')"}; do
+    case $line in
+      (value=*) (( $#init_list )) && digests[$init_list[-1]]=${line#*\"} ;;
+      (?*) init_list+=( ${(L)line#href=?} ) ;;
+    esac
+  done
   bpicks=(${(s.;.)ICE[bpick]})
   [[ -z $bpicks ]] && bpicks=("")
   # The words that release files use for each system.
@@ -1575,7 +1583,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
   [[ $OSTYPE = *android* ]] && own_words+='|android'
   integer has_own has_foreign
   local bpick bpick_error=""
-  reply=()
+  reply=() reply_digests=()
   for bpick in "${bpicks[@]}"; do
     list=($init_list)
     if [[ -n $bpick ]]; then
@@ -1633,7 +1641,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         [[ ${asset:t} = ${(L)plugin}[-_]* && ${list[1]:t} = ${(L)plugin}[-_][a-z]##${${asset:t}#${(L)plugin}} ]] && list=( $asset )
       done
     fi
-    reply+=( "${list[1]}" )
+    reply+=( "${list[1]}" ) reply_digests+=( "${digests[${list[1]}]}" )
   done
   [[ -n $reply ]]
 } # ]]]
