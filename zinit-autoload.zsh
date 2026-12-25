@@ -2364,13 +2364,13 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     # A package or a shallow clone has no tags.
     local version=$(command git --git-dir=${ZINIT[BIN_DIR]:A}/.git describe --tags 2>/dev/null)
     +zi-log "{b}Zinit:{rst}"
-    +zi-log " Version: {num}${version:-v$(<$ZINIT[BIN_DIR]/VERSION)}{rst}"
-    +zi-log " Zsh: {num}$ZSH_VERSION{rst}"
-    +zi-log " OS/Arch: ${OSTYPE}/${CPUTYPE}"
-    +zi-log " Home Dir: {file}${ZINIT[HOME_DIR]}{rst}"
-    +zi-log " Bin Dir: {file}${ZINIT[BIN_DIR]}{rst}"
-    +zi-log " Plugins Dir: {file}${ZINIT[PLUGINS_DIR]}{rst}"
-    +zi-log " Completions Dir: {file}${ZINIT[COMPLETIONS_DIR]}{rst}"
+    +zi-log "  Version: {num}${version:-v$(<$ZINIT[BIN_DIR]/VERSION)}{rst}"
+    +zi-log "  Zsh: {num}$ZSH_VERSION{rst}"
+    +zi-log "  OS/Arch: ${OSTYPE}/${CPUTYPE}"
+    +zi-log "  Home Dir: {file}${ZINIT[HOME_DIR]}{rst}"
+    +zi-log "  Bin Dir: {file}${ZINIT[BIN_DIR]}{rst}"
+    +zi-log "  Plugins Dir: {file}${ZINIT[PLUGINS_DIR]}{rst}"
+    +zi-log "  Completions Dir: {file}${ZINIT[COMPLETIONS_DIR]}{rst}"
 
     integer light=0 compiled=0
     local s
@@ -2385,26 +2385,26 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     # The counts leave out _local/zinit
     builtin print
     +zi-log "{b}Plugins:{rst}"
-    +zi-log " Loaded: {num}$(( ${#ZINIT_REGISTERED_PLUGINS[@]} - 1 )){rst}"
-    +zi-log "  Light: {num}$(( light - 1 )){rst}"
-    +zi-log " Downloaded: {num}$(( ${#plugins} - 1 )){rst}"
-    +zi-log " Compiled: {num}$compiled{rst}"
+    +zi-log "  Loaded: {num}$(( ${#ZINIT_REGISTERED_PLUGINS[@]} - 1 )){rst}"
+    +zi-log "    Light: {num}$(( light - 1 )){rst}"
+    +zi-log "  Downloaded: {num}$(( ${#plugins} - 1 )){rst}"
+    +zi-log "  Compiled: {num}$compiled{rst}"
 
     builtin print
     +zi-log "{b}Completions:{rst}"
     completions=( "${ZINIT[COMPLETIONS_DIR]}"/_[^_.]*~*.zwc(DN) )
-    +zi-log " Enabled: {num}${#completions[@]}{rst}"
+    +zi-log "  Enabled: {num}${#completions[@]}{rst}"
     completions=( "${ZINIT[COMPLETIONS_DIR]}"/[^_.]*~*.zwc(DN) )
-    +zi-log " Disabled: {num}${#completions[@]}{rst}"
+    +zi-log "  Disabled: {num}${#completions[@]}{rst}"
     completions=( "${ZINIT[PLUGINS_DIR]}"/*/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN) )
-    +zi-log " Available: {num}${#completions[@]}{rst}"
+    +zi-log "  Available: {num}${#completions[@]}{rst}"
 
     builtin print
     +zi-log "{b}Snippets:{rst}"
-    +zi-log " Loaded: {num}${#ZINIT_SNIPPETS}{rst}"
+    +zi-log "  Loaded: {num}${#ZINIT_SNIPPETS}{rst}"
     local sni
     for sni in ${(onv)ZINIT_SNIPPETS[@]}; do
-        +zi-log "  {url}${sni% <[^>]#>}{rst} ${(M)sni%<[^>]##>}"
+        +zi-log "    {url}${sni% <[^>]#>}{rst} ${(M)sni%<[^>]##>}"
     done
 } # ]]]
 
