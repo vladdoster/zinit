@@ -305,7 +305,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         if [[ -z $update ]] {
             .zinit-any-colorify-as-uspl2 "$user" "$plugin"
             local pid_hl='{pid}' id_msg_part=" (at label: {id-as}$id_as{rst})"
-            +zi-log "{nl}{i} Downloading {b}{file}$user${user:+/}$plugin{rst} ${${${id_as:#$user/$plugin}}:+$id_msg_part}{rst}"
+            +zi-log "{nl}{i} Downloading {b}{file}$user${user:+/}$plugin{rst}${${${id_as:#$user/$plugin}}:+$id_msg_part}"
         }
 
         local site

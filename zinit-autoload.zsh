@@ -355,6 +355,8 @@ ZINIT[EXTENDED_GLOB]=""
             answer+="$f"$'\n'
         fi
     done
+    # an odd count leaves a padded left cell at the end
+    while [[ $answer == *' ' ]]; do answer=${answer% }; done
     REPLY="$answer"
     # == 0 is: next element would have newline (postfix addition in "count ++")
     (( COLUMNS >= longest && count % 2 == 0 )) && REPLY="$REPLY"$'\n'
@@ -1166,11 +1168,11 @@ ZINIT[EXTENDED_GLOB]=""
             +zi-log "{i} {file}${id_as}{rst}"
         fi
         integer retval
-        (( !$#quiet )) && +zi-log -n "{m} Removing: "
+        (( !$#quiet )) && +zi-log -n "{m} Removing"
         for m in ${plugin_dir}/*.zwc(.N); do
             command rm -f "${m:A}"
             retval+=$?
-            (( !$#quiet )) && +zi-log -n "{file}${m:t}{rst} "
+            (( !$#quiet )) && +zi-log -n " {file}${m:t}{rst}"
         done
         if (( retval )); then
             +zi-log " [{ehi}exit code $retval{rst}]"
@@ -2156,7 +2158,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     done
     packs=( "${(on)packs[@]}" )
 
-    builtin print -u 2 # newline after percent
+    builtin print -u 2 -n -- $'\r\e[K' # erase the percent
 
     # Find longest completion name
     integer longest=0
