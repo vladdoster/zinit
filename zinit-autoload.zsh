@@ -3019,6 +3019,27 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     # Shouldn't happen
     # (( ${#PUAssocArray} > 0 )) && wait ${(k)PUAssocArray}
 } # ]]]
+# FUNCTION: .zinit-warn-unknown-ices [[[
+# Warns about saved ices that no loaded annex provides. An update from a script
+# that does not load the annexes ignores such ices, e.g. dl or lbin.
+#
+# $1 - object ID, for the message
+# $2 - directory of the object
+.zinit-warn-unknown-ices() {
+    builtin emulate -L zsh
+    builtin setopt extendedglob
+    local -a known saved
+    known=(
+        ${(s.|.)ZINIT[ice-list]//\\/}
+        ${(@)${(@Akons:|:)${ZINIT_EXTS[ice-mods]//\'\'/}}/(#s)<->-/}
+        mode url url_rsvd is_release{,2,3,4,5}
+    )
+    saved=( $2/._zinit/*(N.:t) )
+    saved=( ${saved:|known} )
+    (( $#saved )) && \
+        +zi-log "{w} Ignoring saved ices of {pid}$1{rst}, load their annex first: {ice}${(j:, :)saved}{rst}"
+    return 0
+} # ]]]
 # FUNCTION: .zinit-update-or-status [[[
 # Updates (git pull) or does `git status' for given plugin.
 #
@@ -3087,6 +3108,8 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
 
     .zinit-compute-ice "$user${${user:#(%|/)*}:+/}$plugin" "pack$nf" \
         ice local_dir filename is_snippet || return 1
+
+    .zinit-warn-unknown-ices "$id_as" "$local_dir"
 
     .zinit-any-to-user-plugin ${ice[teleid]:-$id_as}
     user=${reply[1]} plugin=${reply[2]}
@@ -3594,6 +3617,7 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
         fi
     else
         (( ${+functions[.zinit-setup-plugin-dir]} )) || builtin source ${ZINIT[BIN_DIR]}"/zinit-install.zsh"
+        .zinit-warn-unknown-ices "$URL" "$local_dir"
         ICE=( "${(kv)ICE2[@]}" )
         .zinit-update-snippet "${ICE2[teleid]:-$URL}"
         retval=$?
