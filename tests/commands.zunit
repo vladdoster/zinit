@@ -759,3 +759,17 @@
   assert $output contains '-value-,FOO,-default-'
   assert $state equals 0
 }
+
+@test 'unload: restores a key in the keymap that the plugin bound' {
+  local dir="$ZINIT[PLUGINS_DIR]/tst---unlmap"
+  command mkdir -p $dir
+  print 'unlmap-w() { :; }; zle -N unlmap-w; bindkey -M emacs "^T" unlmap-w; bindkey -M viins "^T" unlmap-w' > $dir/unlmap.plugin.zsh
+  load_unload() {
+    bindkey -e; bindkey -M viins '^T' beep
+    zinit load tst/unlmap; zinit unload tst/unlmap -q
+    bindkey -M emacs '^T'; bindkey -M viins '^T'
+  }
+  run load_unload
+  assert "$output" contains '"^T" transpose-chars'
+  assert "$output" contains '"^T" beep'
+}

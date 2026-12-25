@@ -553,7 +553,8 @@ builtin setopt noaliases
         fi
         [[ $bmap_val = hold ]] && return 0
 
-        local prev="${(q)${(s: :)$(builtin bindkey ${(Q)string})}[-1]#undefined-key}"
+        # Unload restores this widget, so read it from the keymap that the call binds.
+        local prev="${(q)${(s: :)$(builtin bindkey ${opts[-M]:+-M} ${opts[-M]} ${(Q)string})}[-1]#undefined-key}"
 
         # "-M map" given?
         if (( ${+opts[-M]} )); then
