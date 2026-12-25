@@ -2996,7 +2996,7 @@ zinit() {
 
                         # .zinit-load-snippet takes only -f and --command, each as its own word.
                         local -a ___opt
-                        (( ___is_snippet )) && \
+                        (( ___is_snippet > 0 )) && \
                             ___opt=( ${OPTS[opt_-f,--force]:+-f} ${OPTS[opt_-x,--command]:+--command} ) || \
                             ___opt=( ${${ICE[light-mode]+light}:-${OPTS[(I)-b]:+light-b}} )
 
