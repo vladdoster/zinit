@@ -94,6 +94,7 @@ draw_line() {
     names=() vals=() bar=$(( COLS > 13 ? 10 : 0 ))
   fi
 
+  (( tty )) || print -rn -- $'\r'
   timeline $1 $bar
   for (( i = 1; i <= ${#names}; i++ )); do
     shown+=${shown:+, }$'\e[38;5;'${${${(M)names[i]:#$active}:+81}:-155}m$names[i]$'\e[39m'": $vals[i]"
@@ -115,15 +116,18 @@ if [[ -n $TERM ]]; then
   { command perl -pe 'BEGIN { $|++; $/ = \1 }; tr/\r/\n/' || gstdbuf -o0 gtr '\r' '\n' || cat } |& while read -r line; do
     (( ++ loop_count ))
     if [[ "$line" = "Cloning into"* ]]; then
-      (( tty )) && print -rn -- $'\e[K'
+      # zinit's lines start at column 0, also when a caller indents captured lines
+      print -rn -- $'\r'; (( tty )) && print -rn -- $'\e[K'
       print -r -- ${line/$HOME/\~}
       continue
     elif [[ "$line" = (#i)*user*name* || "$line" = (#i)*password* ]]; then
-      (( tty )) && print -rn -- $'\e[K'
+      # zinit's lines start at column 0, also when a caller indents captured lines
+      print -rn -- $'\r'; (( tty )) && print -rn -- $'\e[K'
       print -r -- ${line/$HOME/\~}
       continue
     elif [[ "$line" = remote:*~*(Counting|Total|Compressing|Enumerating)* || "$line" = fatal:* ]]; then
-      (( tty )) && print -rn -- $'\e[K'
+      # zinit's lines start at column 0, also when a caller indents captured lines
+      print -rn -- $'\r'; (( tty )) && print -rn -- $'\e[K'
       print -r -- ${line/$HOME/\~}
       continue
     fi

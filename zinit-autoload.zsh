@@ -987,7 +987,7 @@ ZINIT[EXTENDED_GLOB]=""
             (( disabled )) && +zi-log -n " {error}[disabled]{rst}"
             (( unknown )) && +zi-log -n " {error}[unknown file]{rst}"
             (( stray )) && +zi-log -n " {error}[stray]{rst}"
-            builtin print
+            .zinit-log-raw
             command rm -f "$cpath"
         fi
     done

@@ -1429,8 +1429,10 @@
   for width in 120 40; do
     run git_progress $width
     assert $state equals 0
-    # captured output gets the final state once, with no redraws
-    assert "$output" does_not_contain $'\r'
+    # captured output gets the final state once: a carriage return starts a line, none sits inside
+    for line in "${(@f)output}"; do
+      assert "${line##$'\r'##}" does_not_contain $'\r'
+    done
     longest[$width]=0
     for line in "${(@ps:\r:)output}"; do
       line=${line//$'\e'\[[0-9;?]#[a-zA-Z]/}
@@ -1461,13 +1463,18 @@
   assert "${(M)${(f)clean}:#* }" is_empty
 }
 
-@test '+zi-log: a caller that indents each line gets clean lines' {
-  # zunit --verbose puts two spaces before each captured line. A carriage return or a
-  # vertical tab in the output wipes or skips that indent.
+@test '+zi-log: each line starts at column 0 under a caller that indents lines' {
+  # zunit --verbose puts two spaces before each captured line. A carriage return at the
+  # start of a line takes it back to column 0. A piece that continues a -n line has none.
   log_lines() { +zi-log "{nl}{m} one"; +zi-log -n "{m} two"; +zi-log " [{happy}OK{rst}]"; +zi-log "{e} three{nl}four" }
   run log_lines
-  assert "$output" does_not_contain $'\r'
   assert "$output" does_not_contain $'\v'
+  local line
+  for line in "${(@f)output}"; do
+    assert "$line" matches $'^\r'
+    # no carriage return inside the text, where it would overwrite the line
+    assert "${line##$'\r'##}" does_not_contain $'\r'
+  done
   local -a plain=( "${(@f)$(strip_ansi "$output")}" )
   # {nl} gives a real empty line
   assert "$plain[1]" is_empty

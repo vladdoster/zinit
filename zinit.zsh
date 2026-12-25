@@ -2285,11 +2285,27 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 
     # Reset color attributes at the end of the message
     msg=$msg$ZINIT[col-rst]
-    # The formatters carry a newline through $(...) as a vertical tab and a carriage
-    # return. Put the newline back, so a caller that indents each line sees every line.
-    msg=${msg//$'\013\015'/$'\n'}
+    # A caller such as `zunit --verbose' indents each line that it captured. zinit's
+    # lines belong at column 0, so each one starts with a carriage return, which also
+    # follows each newline. A piece that continues a -n line gets none.
+    msg=${msg//$'\013\015'/$'\n\015'}
+    [[ $ZINIT[__log-open] == 1 ]] || msg=$'\015'$msg
     # Output the processed message:
     builtin print -Pr ${opt:#--} -- $msg
+
+    if [[ -n ${opt:#*n*} || -z $opt ]]; then
+        builtin print -n $'\015'
+        ZINIT[__log-open]=0
+    else
+        ZINIT[__log-open]=1
+    fi
+} # ]]]
+# FUNCTION: .zinit-log-raw [[[
+# Ends a line that `+zi-log -n' began, with text that must not be read for {tags}.
+.zinit-log-raw() {
+    builtin print -r -- "$@"
+    builtin print -n $'\015'
+    ZINIT[__log-open]=0
 } # ]]]
 # FUNCTION: +zinit-message [[[
 # Wrapper function to maintain backward compatibility
@@ -2325,10 +2341,11 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
         # +zi-log collapses runs of spaces after a tag, so the padded cell is printed raw
         for (( i = 1; i <= $#names; i++ )) {
             if [[ -n $msgs[i] ]] {
-                builtin print -rn -- "  $ZINIT[col-opt]${(r:width:)names[i]}$ZINIT[col-rst]  "
+                builtin print -rn -- $'\015'"  $ZINIT[col-opt]${(r:width:)names[i]}$ZINIT[col-rst]  "
+                ZINIT[__log-open]=1
                 +zi-log "$msgs[i]"
             } else {
-                builtin print -r -- "  $ZINIT[col-opt]$names[i]$ZINIT[col-rst]"
+                builtin print -r -- $'\015'"  $ZINIT[col-opt]$names[i]$ZINIT[col-rst]"
             }
         }
     } elif [[ -n $allowed ]] {

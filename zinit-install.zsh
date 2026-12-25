@@ -894,7 +894,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         (( quiet )) || +zi-log -n "${${first:#1}:+, }{info}$k{rst}"
         first=0
     }
-    (( quiet || first )) || builtin print
+    (( quiet || first )) || .zinit-log-raw
 
     unfunction -- 2>/dev/null "$f"
 } # ]]]
@@ -1510,7 +1510,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     done
 
     # without a terminal, show the last state once
-    (( open && !tty )) && print -nr -- "$pending"
+    (( open && !tty )) && print -nr -- "${r}${pending}"
     (( open )) && print
 } # ]]]
 # FUNCTION: .zi::get-architecture [[[
@@ -2191,14 +2191,14 @@ zimv() {
                 if [[ $skip_pull -eq 0 && -d $filename/.git ]] {
                     (( !OPTS[opt_-q,--quiet] )) && {
                         +zi-log -n "{m} Resetting with "
-                        builtin print -r -- "git checkout-index --force --all ($msg_bit)"
+                        .zinit-log-raw "git checkout-index --force --all ($msg_bit)"
                     }
                     command git -C $filename checkout-index --force --all
                 } elif [[ $skip_pull -eq 0 && -d $filename/.svn ]] {
                     # Print paths and reset code raw. +zi-log treats {word} in them as a tag.
                     (( !OPTS[opt_-q,--quiet] )) && {
                         +zi-log -n "{m} Resetting with "
-                        builtin print -r -- "svn revert --recursive $filename/. ($msg_bit)"
+                        .zinit-log-raw "svn revert --recursive $filename/. ($msg_bit)"
                     }
                     command svn revert --recursive $filename/.
                 }
@@ -2208,10 +2208,10 @@ zimv() {
                         if (( !OPTS[opt_-q,--quiet] )) {
                             if [[ -n $option || -z $ICE[reset] ]] {
                                 +zi-log -n "{m} Resetting: removing "
-                                builtin print -r -- "$filename ($msg_bit)"
+                                .zinit-log-raw "$filename ($msg_bit)"
                             } else {
                                 +zi-log -n "{m} Resetting with "
-                                builtin print -r -- "$ICE[reset] ($msg_bit)"
+                                .zinit-log-raw "$ICE[reset] ($msg_bit)"
                             }
                         }
                         if (( option )) {
@@ -2221,17 +2221,17 @@ zimv() {
                         }
                     } elif (( !OPTS[opt_-q,--quiet] )) {
                         +zi-log -n "{m} Reset skipped: "
-                        builtin print -r -- "$filename already deleted"
+                        .zinit-log-raw "$filename already deleted"
                         if [[ -n $ICE[reset] && ! -n $option ]] {
                             +zi-log -n "{m} Reset code not run: "
-                            builtin print -r -- "$ICE[reset]"
+                            .zinit-log-raw "$ICE[reset]"
                         }
                     }
                 } elif (( !OPTS[opt_-q,--quiet] )) {
                         +zi-log -n "{m} Reset skipped: "
                         [[ -f $local_dir/$dirname/$filename ]] && \
-                            builtin print -r -- "no new copy to download" || \
-                            builtin print -r -- "$filename already deleted"
+                            .zinit-log-raw "no new copy to download" || \
+                            .zinit-log-raw "$filename already deleted"
                 }
             }
         } elif [[ $type == plugin ]] {
@@ -2239,7 +2239,7 @@ zimv() {
                 if [[ -z $option && -n $ICE[reset] ]] {
                     (( !OPTS[opt_-q,--quiet] )) && {
                         +zi-log -n "{m} Resetting with "
-                        builtin print -r -- "$ICE[reset] ($msg_bit)"
+                        .zinit-log-raw "$ICE[reset] ($msg_bit)"
                     }
                     # The gh-r update path does not cd into the plugin dir, so relative reset code needs it.
                     ( builtin cd -q "$local_dir" && builtin eval "$ICE[reset]" )
@@ -2253,7 +2253,7 @@ zimv() {
                 (( option )) || rcmd=${ICE[reset]:-$rcmd}
                 (( !OPTS[opt_-q,--quiet] )) && {
                     +zi-log -n "{m} Resetting with "
-                    builtin print -r -- "${rcmd#command } ($msg_bit)"
+                    .zinit-log-raw "${rcmd#command } ($msg_bit)"
                 }
                 builtin eval "$rcmd"
             }
