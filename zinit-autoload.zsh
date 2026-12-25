@@ -3112,6 +3112,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     integer has_hook_ices
     [[ -n ${(v)ice[(I)(mv|cp|atpull|ps-on-update|cargo)]} || $+ice[sbin]$+ice[make]$+ice[extract]$+ice[configure]$+ice[reset] -ne 0 ]] && \
         has_hook_ices=1
+    .zinit-find-completion-files "$local_dir"
+    local -a old_comps=( $reply )
     # A commit hash in the ver ice pins the plugin. git pull cannot fetch a hash, so check it out.
     local pin=${(M)ice[ver]:#[[:xdigit:]](#c7,40)}
 
@@ -3392,6 +3394,12 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                     +zi-log "{w} {obj}${arr[5]}{rst} hook returned {obj}$hook_rc"
                 }
             done
+
+            # Link the completions that the pull or the atpull ice added. The old ones
+            # stay as they are, because cuninstall can remove their links.
+            .zinit-find-completion-files "$local_dir"
+            [[ -n ${reply:|old_comps} && ((0 = ${+ICE[nocompletions]} && ${ICE[as]} != null && ${+ICE[null]} -eq 0) || 0 != ${+ICE[completions]}) ]] && \
+                .zinit-install-completions "$id_as" "" 0 -q
             ICE=()
         }
 

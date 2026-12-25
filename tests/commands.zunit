@@ -331,6 +331,17 @@
   assert "$output" does_not_contain 'stray-file'
 }
 
+@test 'update: links a completion that the atpull ice adds' {
+  local pdir=$ZINIT[PLUGINS_DIR]/tst---updcomp
+  upd_fixture tst---updcomp updcomp
+  upd_push_commit updcomp
+  command mkdir -p $pdir/._zinit
+  print -r -- "print '#compdef updcomp' > _updcomp" > $pdir/._zinit/atpull
+  run zinit update tst/updcomp
+  assert $state equals 0
+  assert $ZINIT[COMPLETIONS_DIR]/_updcomp is_link
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit
