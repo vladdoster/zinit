@@ -1598,7 +1598,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     fi
     local url=https://github.com/$user/$plugin/releases/expanded_assets/$tag_version
   else
-    local url=https://$urlpart
+    local url=https://$urlpart tag_version=${urlpart##*/}
   fi
   if [[ "${ICE[bpick]}" == "src" ]]; then
     +zi-log "{dbg} {b}gh-r{rst}: bpick\"src\" detected, targeting source code tarball for tag: {version}$tag_version{rst}"
@@ -1631,6 +1631,24 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
   [[ $host_os = (MINGW|MSYS|CYGWIN|Windows)* ]] && host_os=Windows
   local own_words=${os_words[$host_os]} foreign_words=${(j:|:)${(v)os_words[(I)^$host_os]}}
   [[ $OSTYPE = *android* ]] && own_words+='|android'
+  # A release can have no files, for example while its upload still runs.
+  if (( !$#init_list )) && [[ -z ${ICE[ver]} ]]; then
+    local wanted=${bpicks[1]:-(*[^a-z]|)($own_words)([^a-z]*|)} older= prerelease=
+    local api_url="https://api.github.com/repos/$user/$plugin/releases?per_page=30"
+    for line in ${(@f)"$( { .zinit-download-file-stdout $api_url || .zinit-download-file-stdout $api_url 1; } 2>/dev/null | command grep -o -e '"prerelease": *[a-z]*' -e '/releases/download/[^"]*')"}; do
+      if [[ $line = *prerelease* ]]; then
+        prerelease=${line##* }
+      elif [[ $prerelease != *true && ${line:t} = (#i)${~wanted} ]]; then
+        older=${${line#/releases/download/}:h}
+        break
+      fi
+    done
+    if [[ -n $older && $older != $tag_version ]]; then
+      +zi-log "{w} {b}gh-r{rst}: {pid}$user/$plugin{rst} {version}$tag_version{rst} has no files, using {version}$older{rst}"
+      .zinit-get-latest-gh-r-url-part "$user" "$plugin" "github.com/$user/$plugin/releases/expanded_assets/$older"
+      return
+    fi
+  fi
   integer has_own has_foreign
   local bpick bpick_error=""
   reply=() reply_digests=()

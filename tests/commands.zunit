@@ -542,6 +542,27 @@
   assert "$output" does_not_contain 'PAGER-INVOKED'
 }
 
+@test 'gh-r: uses an older release when the latest one has no files' {
+  (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
+  uname() { [[ $1 = -m ]] && print x86_64 || print Linux }
+  .zinit-download-file-stdout() {
+    case $1 in
+      (*per_page*) print -r -- '"prerelease": false
+        "prerelease": true "/releases/download/v3-rc/tool-linux"
+        "prerelease": false "/releases/download/v2/tool-darwin"
+        "prerelease": false "/releases/download/v1/tool-linux"' ;;
+      (*/v1) print -r -- 'href="/o/tool/releases/download/v1/tool-linux"' ;;
+    esac
+  }
+  pick_older() {
+    local -a reply
+    .zinit-get-latest-gh-r-url-part o tool github.com/o/tool/releases/expanded_assets/v3 && print -r -- $reply
+  }
+  run pick_older
+  assert $state equals 0
+  assert "$output" contains '/o/tool/releases/download/v1/tool-linux'
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit
