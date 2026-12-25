@@ -397,7 +397,9 @@ builtin setopt noaliases
             builtin setopt noaliases
             if [[ $func == /* ]] && is-at-least 5.4; then
                 builtin autoload ${opts[@]} $func
-                return $?
+                retval=$?
+                (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases
+                continue
             elif [[ $func == /* ]]; then
                 if [[ $ZINIT[MUTE_WARNINGS] != (1|true|on|yes) && \
                         -z $ZINIT[WARN_SHOWN_FOR_$ZINIT[CUR_USPL2]] ]]; then

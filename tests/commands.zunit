@@ -398,3 +398,14 @@
   assert "$(<$local_file)" same_as '# v2'
   assert "$(builtin print -r -- "$clean" | command grep -m1 -e 'Resetting' -e 'Downloading http')" contains 'Resetting'
 }
+
+@test 'load: one autoload call loads each function given by absolute path' {
+  local dir="$zi_test_dir/autoload-paths"
+  mkdir -p $dir/functions
+  print 'print one' > $dir/functions/zi-one; print 'print two' > $dir/functions/zi-two
+  print 'autoload -Uz ${0:h}/functions/zi-{one,two}' > $dir/autoload-paths.plugin.zsh
+  load_and_call() { zinit light $1 && zi-two }
+  run load_and_call $dir
+  assert $state equals 0
+  assert "$output" same_as 'two'
+}
