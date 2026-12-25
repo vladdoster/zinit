@@ -68,7 +68,7 @@ ZINIT[BIN_DIR]="${${(M)ZINIT[BIN_DIR]:#/*}:-$PWD/${ZINIT[BIN_DIR]}}"
 
 # Final test of ZINIT[BIN_DIR].
 if [[ ! -e ${ZINIT[BIN_DIR]}/zinit.zsh ]]; then
-    builtin print -P "%F{196}Could not establish ZINIT[BIN_DIR] hash field. It should point where Zinit's Git repository is.%f"
+    builtin print -P "%B%F{204}Error%f%b: ZINIT[BIN_DIR] does not point at the zinit Git repository"
     return 1
 fi
 
@@ -238,8 +238,8 @@ ZINIT_2MAP=(
 # ]]]
 
 # Init [[[
-zmodload zsh/zutil || { builtin print -P "%F{196}zsh/zutil module is required, aborting Zinit set up.%f"; return 1; }
-zmodload zsh/parameter || { builtin print -P "%F{196}zsh/parameter module is required, aborting Zinit set up.%f"; return 1; }
+zmodload zsh/zutil || { builtin print -P "%B%F{204}Error%f%b: Failed to load the zsh/zutil module"; return 1; }
+zmodload zsh/parameter || { builtin print -P "%B%F{204}Error%f%b: Failed to load the zsh/parameter module"; return 1; }
 zmodload zsh/term{cap,info} 2>/dev/null
 autoload -Uz colors && colors
 
@@ -367,7 +367,7 @@ builtin setopt noaliases
 
     if (( ${+opts[(r)-X]} )); then
         .zinit-add-report "${ZINIT[CUR_USPL2]}" "Warning: Failed autoload ${(j: :)opts[@]} $*"
-        +zi-log -u2 "{error}builtin autoload required for {obj}${(j: :)opts[@]}{error} option(s)"
+        +zi-log -u2 "{e} Options {opt}${(j: :)opts[@]}{rst} need the builtin {cmd}autoload{rst}"
         return 1
     fi
     if (( ${+opts[(r)-w]} )); then
@@ -403,14 +403,9 @@ builtin setopt noaliases
             elif [[ $func == /* ]]; then
                 if [[ $ZINIT[MUTE_WARNINGS] != (1|true|on|yes) && \
                         -z $ZINIT[WARN_SHOWN_FOR_$ZINIT[CUR_USPL2]] ]]; then
-                    +zi-log "{u-warn}Warning{b-warn}: {rst}the plugin {pid}$ZINIT[CUR_USPL2]" \
-                        "{rst}is using autoload functions specified by their absolute path," \
-                        "which is not supported by this Zsh version ({↔} {version}$ZSH_VERSION{rst}," \
-                        "required is Zsh >= {version}5.4{rst})." \
-                        "{nl}A fallback mechanism has been applied, which works well only" \
-                        "for functions in the plugin {u}{slight}main{rst} directory." \
-                        "{nl}(To mute this message, set" \
-                        "{var}\$ZINIT[MUTE_WARNINGS]{rst} to a truth value.)"
+                    +zi-log "{w} Plugin {pid}$ZINIT[CUR_USPL2]{rst} autoloads by absolute path, which needs Zsh" \
+                        "{version}5.4{rst} (this is {version}$ZSH_VERSION{rst}). The fallback covers only the plugin main" \
+                        "directory. Set {var}\$ZINIT[MUTE_WARNINGS]{rst} to silence this"
                     ZINIT[WARN_SHOWN_FOR_$ZINIT[CUR_USPL2]]=1
                 fi
 
@@ -427,8 +422,7 @@ builtin setopt noaliases
                         [[ -f $pth/$func ]] && { sel=$pth; break; }
                     }
                     if [[ -z $sel ]] {
-                        +zi-log '{u-warn}zinit{b-warn}:{error} Could not find autoload function{ehi}:' \
-                            "{apo}\`{file}${func}{apo}\`{error} anywhere in {var}\$fpath{error}."
+                        +zi-log "{e} Autoload function {func}${func}{rst} not found in {var}\$fpath{rst}"
                             retval=1
                     } else {
                         eval "function ${(q)${custom[++count*2]}:-$func} {
@@ -1200,7 +1194,7 @@ builtin setopt noaliases
         ZINIT_REGISTERED_PLUGINS+=( "$uspl2" )
     else
         # Allow overwrite-load, however warn about it.
-        [[ -z ${ZINIT[TEST]}${${+ICE[wait]}:#0}${ICE[load]}${ICE[subscribe]} && ${ZINIT[MUTE_WARNINGS]} != (1|true|on|yes) ]] && +zi-log "{u-warn}Warning{b-warn}:{rst} plugin {apo}\`{pid}${uspl2}{apo}\`{rst} already registered, will overwrite-load."
+        [[ -z ${ZINIT[TEST]}${${+ICE[wait]}:#0}${ICE[load]}${ICE[subscribe]} && ${ZINIT[MUTE_WARNINGS]} != (1|true|on|yes) ]] && +zi-log "{w} Plugin {pid}${uspl2}{rst} is already registered, loading it again"
         ret=1
     fi
 
@@ -1449,7 +1443,7 @@ builtin setopt noaliases
             noglob unset functions[m]
         fi
     else
-        +zi-log "{error}ERROR #1"
+        +zi-log "{e} Internal error 1"
         return 1
     fi
 } # ]]]
@@ -1462,7 +1456,7 @@ builtin setopt noaliases
     # A local SECONDS is visible to the plugin, so measure without it.
     local -F 3 ___start=EPOCHREALTIME ___elapsed
     local -a opts
-    zparseopts -E -D -a opts f -command || { +zi-log "{u-warn}Error{b-warn}:{rst} Incorrect options (accepted ones: {opt}-f{rst}, {opt}--command{rst})."; return 1; }
+    zparseopts -E -D -a opts f -command || { +zi-log "{e} Incorrect options. Use {opt}-f{rst} or {opt}--command{rst}"; return 1; }
     local url="$1" limit="$3"
     [[ -n ${ICE[teleid]} ]] && url="${ICE[teleid]}"
     # Hide arguments from sourced scripts. Without this calls our "$@" are visible as "$@"
@@ -1599,7 +1593,7 @@ builtin setopt noaliases
             ZERO="${list[1-correct]}"
             (( ${+ICE[silent]} )) && { { [[ -n $precm ]] && { builtin ${precm[@]} 'source "$ZERO"'; ((1)); } || { ((1)); builtin source "$ZERO"; }; } 2>/dev/null 1>&2; (( retval += $? )); ((1)); } || { ((1)); { [[ -n $precm ]] && { builtin ${precm[@]} 'source "$ZERO"'; ((1)); } || { ((1)); builtin source "$ZERO"; }; }; (( retval += $? )); }
             (( 0 == retval )) && [[ $url = PZT::* || $url = https://github.com/sorin-ionescu/prezto/* ]] && zstyle ":prezto:module:${${id_as%/init.zsh}:t}" loaded 'yes'
-        } else { [[ ${+ICE[silent]} -eq 1 || ${+ICE[pick]} -eq 1 && -z ${ICE[pick]} || ${ICE[pick]} = /dev/null ]] || { +zi-log "Snippet not loaded ({url}${id_as}{rst})"; retval=1; } }
+        } else { [[ ${+ICE[silent]} -eq 1 || ${+ICE[pick]} -eq 1 && -z ${ICE[pick]} || ${ICE[pick]} = /dev/null ]] || { +zi-log "{e} Snippet {url}${id_as}{rst} not loaded"; retval=1; } }
 
         [[ -n ${ICE[src]} ]] && { ZERO="${${(M)ICE[src]##/*}:-$local_dir/$dirname/${ICE[src]}}"; (( ${+ICE[silent]} )) && { { [[ -n $precm ]] && { builtin ${precm[@]} 'source "$ZERO"'; ((1)); } || { ((1)); builtin source "$ZERO"; }; } 2>/dev/null 1>&2; (( retval += $? )); ((1)); } || { ((1)); { [[ -n $precm ]] && { builtin ${precm[@]} 'source "$ZERO"'; ((1)); } || { ((1)); builtin source "$ZERO"; }; }; (( retval += $? )); }; }
         [[ -n ${ICE[multisrc]} ]] && { local ___oldcd="$PWD" ___oldoldpwd="$OLDPWD"; { .zinit-cd-quiet "$local_dir/$dirname"; eval "reply=(${ICE[multisrc]})"; } always { .zinit-restore-dir "$___oldcd" "$___oldoldpwd"; }; local fname; for fname in "${reply[@]}"; do ZERO="${${(M)fname:#/*}:-$local_dir/$dirname/$fname}"; (( ${+ICE[silent]} )) && { { [[ -n $precm ]] && { builtin ${precm[@]} 'source "$ZERO"'; ((1)); } || { ((1)); builtin source "$ZERO"; }; } 2>/dev/null 1>&2; (( retval += $? )); ((1)); } || { ((1)); { [[ -n $precm ]] && { builtin ${precm[@]} 'source "$ZERO"'; ((1)); } || { ((1)); builtin source "$ZERO"; }; }; (( retval += $? )); }; done; }
@@ -1984,8 +1978,7 @@ builtin setopt noaliases
 
     # Check if compinit was loaded.
     if [[ ${+functions[compdef]} = 0 ]]; then
-        +zi-log "{u-warn}Error{b-warn}:{rst} The {func}compinit{rst}" \
-            "function hasn't been loaded, cannot do {it}{cmd}compdef replay{rst}."
+        +zi-log "{e} {func}compinit{rst} is not loaded, compdef replay skipped"
         return 1
     fi
 
@@ -1996,7 +1989,7 @@ builtin setopt noaliases
         # When ZINIT_COMPDEF_REPLAY empty (also when only white spaces).
         [[ ${#pos[@]} = 1 && -z ${pos[-1]} ]] && continue
         pos=( "${(Q)pos[@]}" )
-        [[ $quiet = -q ]] || +zi-log "Running compdef: {cmd}${pos[*]}{rst}"
+        [[ $quiet = -q ]] || +zi-log "{m} Running compdef {cmd}${pos[*]}{rst}"
         compdef "${pos[@]}"
     done
 
@@ -2008,7 +2001,7 @@ builtin setopt noaliases
 .zinit-compdef-clear() {
     local quiet="$1" count="${#ZINIT_COMPDEF_REPLAY}"
     ZINIT_COMPDEF_REPLAY=( )
-    [[ $quiet = -q ]] || +zi-log "Compdef-replay cleared (it had {num}${count}{rst} entries)."
+    [[ $quiet = -q ]] || +zi-log "{m} Cleared {num}${count}{rst} compdef replay entries"
 } # ]]]
 
 # FUNCTION: .zinit-add-report [[[
@@ -2043,8 +2036,7 @@ builtin setopt noaliases
 .zinit-run() {
     if [[ $1 = (-l|--last) ]]; then
         { set -- "${ZINIT[last-run-plugin]:-$(<${ZINIT[BIN_DIR]}/last-run-object.txt)}" "${@[2-correct,-1]}"; } &>/dev/null
-        [[ -z $1 ]] && { +zi-log "{u-warn}Error{b-warn}:{rst} No recent plugin-ID saved on the disk yet, please specify" \
-                            "it as the first argument, i.e.{ehi}: {cmd}zi run {pid}usr/plg{slight} {…}the code to run{…} "; return 1; }
+        [[ -z $1 ]] && { +zi-log "{e} No plugin ID saved yet. Give one first: {cmd}zi run usr/plg code{rst}"; return 1; }
     else
         integer ___nolast=1
     fi
@@ -2069,7 +2061,7 @@ builtin setopt noaliases
         .zinit-restore-dir "$___oldcd" "$___oldoldpwd"
         return ___rc
     else
-        +zi-log "{u-warn}Error{b-warn}:{rst} no such plugin or snippet."
+        +zi-log "{e} No such plugin or snippet"
         return 1
     fi
 } # ]]]
@@ -2312,43 +2304,45 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 # FUNCTION: +zinit-prehelp-usage-message [[[
 +zinit-prehelp-usage-message() {
     builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
-    local cmd=$1 allowed=$2 sep="$ZINIT[col-msg2], $ZINIT[col-ehi]" \
-        sep2="$ZINIT[col-msg2], $ZINIT[col-opt]" bcol
+    local cmd=$1 allowed=$2
 
     # -h/--help given?
     if (( OPTS[opt_-h,--help] )) {
         # Yes – a help message:
-        +zi-log "{lhi}HELP FOR {apo}\`{cmd}$cmd{apo}\`{lhi} subcommand {mdsh}" \
-                "the available {b-lhi}options{ehi}:{rst}"
-        local opt
+        +zi-log "{m} Options of {cmd}zinit $cmd{rst}"
+        local opt id long
+        local -a names msgs
+        integer i width=0
         for opt ( ${(kos:|:)allowed} ) {
             [[ $opt == --* ]] && continue
-            local msg=${___opt_map[$opt]#*:} txt=${___opt_map[(r)opt_$opt,--[^:]##]}
+            local msg=${___opt_map[$opt]#*:}
+            id=${___opt_map[$opt]%%:*}
+            # one id serves several long names (-s: --snippets, --seconds)
+            for long ( ${(M)${(s:|:)allowed}:#--*} ) [[ ${___opt_map[$long]} == $id ]] && break
             if [[ $msg == *":["* ]] {
                 msg=${${(MS)msg##$cmd:\[[^]]##}:-${(MS)msg##\*:\[[^]]##}}
                 msg=${msg#($cmd|\*):\[}
             }
-            local pre_msg=`+zi-log -n {opt}${(r:14:)${txt#opt_}}`
-            +zi-log ${(r:35:: :)pre_msg}{rst}{ehi}→{rst}"  $msg"
+            names+=( "$opt,$long" ) msgs+=( "$msg" )
+            (( ${(m)#names[-1]} > width )) && width=${(m)#names[-1]}
+        }
+        # +zi-log collapses runs of spaces after a tag, so the padded cell is printed raw
+        for (( i = 1; i <= $#names; i++ )) {
+            if [[ -n $msgs[i] ]] {
+                builtin print -rn -- "  $ZINIT[col-opt]${(r:width:)names[i]}$ZINIT[col-rst]  "
+                +zi-log "$msgs[i]"
+            } else {
+                builtin print -r -- "  $ZINIT[col-opt]$names[i]$ZINIT[col-rst]"
+            }
         }
     } elif [[ -n $allowed ]] {
         shift 2
         # No – an error message:
-        +zi-log "{e} Incorrect options given: {ehi}${(Mpj:$sep:)@:#-*}{rst}." \
-                "Allowed for {cmd}$cmd{rst}:{nl}  {opt}${allowed//\|/$sep2}{rst}."
+        +zi-log "{e} Incorrect options given: {opt}${(Mj:, :)@:#-*}{rst}." \
+                "Allowed for {cmd}$cmd{rst}: {opt}${allowed//\|/, }{rst}"
     } else {
-        local -a cmds
-        cmds=( load snippet update delete )
-        local bcol="{$cmd}" sep="${ZINIT[col-rst]}${ZINIT[col-$cmd]}\`, \`${ZINIT[col-cmd]}"
-        +zi-log "$bcol(it should be one of, e.g.{ehi}:" \
-                "{nb}$bcol\`{cmd}${(pj:$sep:)cmds}$bcol\`," \
-                "{cmd}{…}$bcol, e.g.{ehi}: {nb}$bcol\`{lhi}zinit {b}{cmd}load" \
-                "{pid}username/reponame$bcol\`) or a {b}{hi}for{nb}$bcol-based" \
-                "command body (i.e.{ehi}:{rst}$bcol e.g.{ehi}: {rst}$bcol\`{lhi}zinit" \
-                    "{…}{b}ice-spec{nb}{…} {hi}for{nb}{lhi} {…}({b}plugin" \
-                    "{nb}or{b} snippet) {pname}ID-1 ID-2 {-…} {lhi}{…}$bcol\`)." \
-                "See \`{cmd}help$bcol\` for a more detailed usage information and" \
-                "the list of the {cmd}subcommands$bcol.{rst}"
+        +zi-log "{m} Use a subcommand such as {cmd}load{rst}, {cmd}snippet{rst}, {cmd}update{rst} or {cmd}delete{rst}," \
+                "or the for-syntax: {cmd}zinit ice-spec for ID-1 ID-2{rst}. See {cmd}zinit help{rst}"
     }
 } # ]]]
 # FUNCTION: .zinit-parse-opts [[[
@@ -2396,10 +2390,8 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
         case ${ZINIT_ICES[as]} in
             (command|program|null|completion) ;;
             (*)
-                +zi-log "{warn}Warning{b-warn}:{rst} {ice}as{rst} ice received invalid" \
-                    "value {apo}\`{data}${ZINIT_ICES[as]}{apo}\`{rst}." \
-                    "Expected one of: {data2}null{rst}, {data2}command{rst}," \
-                    "{data2}program{rst}, {data2}completion{rst}."
+                +zi-log "{w} The {ice}as{rst} ice has an invalid value {data}${ZINIT_ICES[as]}{rst}." \
+                    "Use null, command, program or completion"
                 ;;
         esac
     fi
@@ -2408,16 +2400,12 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
         w="${w%%.[0-9]##}"
         local suffix="${w##[0-9]##}"
         if [[ ${w%%[^0-9]*} = <-> && -n $suffix && $suffix != [abc] ]]; then
-            +zi-log "{warn}Warning{b-warn}:{rst} {ice}wait{rst} ice received invalid" \
-                "suffix letter {apo}\`{data}${suffix}{apo}\`{rst}." \
-                "Expected one of: {data2}a{rst}, {data2}b{rst}, {data2}c{rst}, or none."
+            +zi-log "{w} The {ice}wait{rst} ice has an invalid suffix {data}${suffix}{rst}. Use a, b, c or none"
         fi
     fi
     if (( $+ZINIT_ICES[depth] )) && [[ -n ${ZINIT_ICES[depth]} ]]; then
         if [[ ${ZINIT_ICES[depth]} != <1-> ]]; then
-            +zi-log "{warn}Warning{b-warn}:{rst} {ice}depth{rst} ice received invalid" \
-                "value {apo}\`{data}${ZINIT_ICES[depth]}{apo}\`{rst}." \
-                "Expected a positive integer."
+            +zi-log "{w} The {ice}depth{rst} ice has an invalid value {data}${ZINIT_ICES[depth]}{rst}. Use a positive integer"
         fi
     fi
 } # ]]]
@@ -2829,8 +2817,7 @@ zinit() {
             local ___last_ice=${@[___retval2]}
             shift ___retval2
             if [[ $# -gt 0 && $1 != for ]] {
-                +zi-log -n "{b}{u-warn}ERROR{b-warn}:{rst} Unknown subcommand{ehi}:" \
-                        "{apo}\`{cmd}$1{apo}\`{rst} "
+                +zi-log "{e} Unknown subcommand {cmd}$1{rst}"
                 +zinit-prehelp-usage-message rst
                 return 1
             } elif (( $# == 0 )) {
@@ -2856,7 +2843,7 @@ zinit() {
                     ICE=( "${___ices[@]}" "${(kv)ZINIT_ICES[@]}" )
                     ZINIT_ICE=( "${(kv)ICE[@]}" ) ZINIT_ICES=()
                     integer ___msgs=${+ICE[debug]}
-                    (( ___msgs )) && +zi-log "{pre}zinit-main:{faint} Processing {pname}$1{faint}{…}{rst}"
+                    (( ___msgs )) && +zi-log "{m} Processing {pid}$1{rst}"
 
                     # Delete up to the final space to get the previously-processed ID.
                     ZINIT[annex-exposed-processed-IDs]+="${___id:+ $___id}"
@@ -2924,10 +2911,8 @@ zinit() {
                                 (( 0 == ${#___new_ices} % 2 )) && \
                                     ___ices=( "${___new_ices[@]}" ) || \
                                         { [[ ${ZINIT[MUTE_WARNINGS]} != (1|true|on|yes) ]] && \
-                                            +zi-log "{u-warn}Warning{b-warn}:{msg} Bad new-ices returned" \
-                                                "from the annex{ehi}:{rst} {annex}${___arr[3]}{msg}," \
-                                                "please file an issue report at:{url}" \
-                                    "https://github.com/zdharma-continuum/${___arr[3]}/issues/new{msg}.{rst}"
+                                            +zi-log "{w} Annex {annex}${___arr[3]}{rst} returned bad ices. Report it at" \
+                                                "{url}https://github.com/zdharma-continuum/${___arr[3]}/issues/new{rst}"
                                             ___ices=(  ) ___retval+=7
                                         }
                             }
@@ -3046,14 +3031,11 @@ zinit() {
         if (( ___error )) {
             () {
                 builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
-                +zi-log -n "{u-warn}Error{b-warn}:{rst} No plugin or snippet ID given"
+                +zi-log "{e} No plugin or snippet ID given"
                 if [[ -n $___last_ice ]] {
-                    +zi-log -n " (the last recognized ice was: {ice}"\
-"${___last_ice/(#m)(${~ZINIT[ice-list]})/"{data}$MATCH"}{apo}''{rst}).{error}
-You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice is in fact a plugin.{rst}
-{note}Note:{rst} The {apo}\`{ice}ice{apo}\`{rst} subcommand is now again required if not using the for-syntax"
+                    +zi-log "{m} The last ice was {ice}$___last_ice{rst}. Prepend {b}@{rst} to it if it is a plugin ID." \
+                        "Without the for-syntax, use the {cmd}ice{rst} subcommand"
                 }
-                +zi-log "."
             }
             return 2
        } elif (( ! $# )) {
@@ -3092,11 +3074,10 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
 
             if (( $# == 0 )) {
                 ZINIT[ENV-WHITELIST]=
-                (( OPTS[opt_-v,--verbose] )) && +zi-log "{msg2}Cleared the parameter whitelist.{rst}"
+                (( OPTS[opt_-v,--verbose] )) && +zi-log "{m} Cleared the parameter whitelist"
             } else {
                 ZINIT[ENV-WHITELIST]+="${(j: :)${(q-kv)@}} "
-                local ___sep="$ZINIT[col-msg2], $ZINIT[col-data2]"
-                (( OPTS[opt_-v,--verbose] )) && +zi-log "{msg2}Extended the parameter whitelist with: {data2}${(pj:$___sep:)@}{msg2}.{rst}"
+                (( OPTS[opt_-v,--verbose] )) && +zi-log "{m} Extended the parameter whitelist with {data2}${(j:, :)@}{rst}"
             }
             ;;
        (*)
@@ -3106,7 +3087,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                reply=( "${(Q)${(z@)reply[1]}[@]}" )
                (( ${+functions[${reply[5]}]} )) && \
                    { "${reply[5]}" "$@"; return $?; } || \
-                   { +zi-log "({error}Couldn't find the subcommand-handler \`{obj}${reply[5]}{error}' of the z-annex \`{file}${reply[3]}{error}')"; return 1; }
+                   { +zi-log "{e} Subcommand handler {func}${reply[5]}{rst} of annex {annex}${reply[3]}{rst} not found"; return 1; }
            }
            (( ${+functions[.zinit-confirm]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-autoload.zsh" || return 1
            case "$1" in
@@ -3165,7 +3146,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     ;;
                 (status)
                     if [[ $2 = --all || ( -z $2 && -z $3 ) ]]; then
-                        [[ -z $2 ]] && { builtin print -r -- "Assuming --all is passed"; }
+                        [[ -z $2 ]] && { +zi-log "{m} Assuming {opt}--all{rst}"; }
                         .zinit-update-or-status-all status; ___retval=$?
                     else
                         .zinit-update-or-status status "${2%%(///|//|/)}" "${3%%(///|//|/)}"; ___retval=$?
@@ -3173,7 +3154,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     ;;
                 (report)
                     if [[ $2 = --all || ( -z $2 && -z $3 ) ]]; then
-                        [[ -z $2 ]] && { builtin print -r -- "Assuming --all is passed"; }
+                        [[ -z $2 ]] && { +zi-log "{m} Assuming {opt}--all{rst}"; }
                         .zinit-show-all-reports
                     else
                         .zinit-show-report "${2%%(///|//|/)}" "${3%%(///|//|/)}"; ___retval=$?
@@ -3335,11 +3316,10 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     ;;
                  (*)
                     if [[ -z $1 ]] {
-                       +zi-log -n "{b}{u-warn}ERROR{b-warn}:{rst} Missing a {cmd}subcommand "
+                       +zi-log "{e} Missing a subcommand"
                        +zinit-prehelp-usage-message rst
                     } else {
-                       +zi-log -n "{b}{u-warn}ERROR{b-warn}:{rst} Unknown subcommand{ehi}:{rst}" \
-                               "{apo}\`{error}$1{apo}\`{rst} "
+                       +zi-log "{e} Unknown subcommand {cmd}$1{rst}"
                        +zinit-prehelp-usage-message rst
                     }
                     ___retval=1
@@ -3462,19 +3442,14 @@ if [[ -e ${${ZINIT[BIN_DIR]}}/zmodules/Src/zdharma/zplugin.so ]] {
         [[ -e ${${ZINIT[BIN_DIR]}}/module/RECOMPILE_REQUEST ]] && local recompile_request_ts="$(<${${ZINIT[BIN_DIR]}}/module/RECOMPILE_REQUEST)"
 
         if [[ ${recompile_request_ts:-1} -gt ${compiled_at_ts:-0} ]] {
-            +zi-log "{u-warn}WARNING{b-warn}:{rst}{msg} A {lhi}recompilation{rst}" \
-                "of the Zinit module has been requested… {hi}Building{rst}…"
+            +zi-log "{m} Rebuilding the zinit module on request"
             (( ${+functions[.zinit-confirm]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-autoload.zsh" || return 1
             command make -C "${ZINIT[BIN_DIR]}/zmodules" distclean &>/dev/null
             .zinit-module build &>/dev/null
             if command make -C "${ZINIT[BIN_DIR]}/zmodules" &>/dev/null; then
-                +zi-log "{ok}Build successful!{rst}"
+                +zi-log "{m} Module built"
             else
-                builtin print -r -- "${ZINIT[col-error]}Compilation failed.${ZINIT[col-rst]}" \
-                     "${ZINIT[col-pre]}You can enter the following command:${ZINIT[col-rst]}" \
-                     'make -C "${ZINIT[BIN_DIR]}/zmodules' \
-                     "${ZINIT[col-pre]}to see the error messages and e.g.: report an issue" \
-                     "at GitHub${ZINIT[col-rst]}"
+                +zi-log "{e} Failed to build the module. Run {cmd}make -C ${ZINIT[BIN_DIR]}/zmodules{rst} to see the errors"
             fi
 
             command date '+%s' >! "${ZINIT[BIN_DIR]}/zmodules/COMPILED_AT"
