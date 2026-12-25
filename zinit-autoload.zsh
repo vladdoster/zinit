@@ -1997,6 +1997,14 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     setopt extendedglob typesetsilent warncreateglobal
 
+    # A package manager installs zinit without .git. Git would then use a repository
+    # above BIN_DIR, for example the dotfiles of the user.
+    if [[ ! -e $ZINIT[BIN_DIR]/.git ]]; then
+        (( OPTS[opt_-q,--quiet] )) || \
+            +zi-log "{e} {dir}${(D)ZINIT[BIN_DIR]}{rst} is not a git repository. Update zinit with your package manager"
+        return 1
+    fi
+
     if .zi-check-for-git-changes "$ZINIT[BIN_DIR]"; then
         # Store branch name resolved by .zi-check-for-git-changes via $REPLY
         local current_branch=$REPLY
@@ -2032,7 +2040,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             } else {
                 command git pull --no-stat --quiet --ff-only
             }
-        )
+        ) || { +zi-log "{e} Failed to update zinit"; return 1 }
         if (( ! OPTS[opt_-q,--quiet] )) {
             +zi-log "{pre}[self-update]{info} compiling zinit via {obj}zcompile{rst}"
         }
@@ -3705,7 +3713,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 #
 # User-action entry point.
 zi::version() {
-	+zi-log "zinit{cmd} $(command git --git-dir=$(realpath ${ZINIT[BIN_DIR]}/.git) describe --tags) {rst}(${OSTYPE}_${CPUTYPE})"
+	# A package or a shallow clone has no tags.
+	local version=$(command git --git-dir=${ZINIT[BIN_DIR]:A}/.git describe --tags 2>/dev/null)
+	+zi-log "zinit{cmd} ${version:-v$(<$ZINIT[BIN_DIR]/VERSION)} {rst}(${OSTYPE}_${CPUTYPE})"
 	return $?
 } # ]]]
 

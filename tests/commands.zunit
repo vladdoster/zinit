@@ -182,6 +182,16 @@
   done
   restore_self_update_origin
 }
+@test 'self-update fails when zinit has no git repository' {
+  local dir=$zi_test_dir/no-git-zinit
+  command mkdir -p $dir && command cp $ZINIT[BIN_DIR]/VERSION $dir
+  ZINIT[BIN_DIR]=$dir
+  run zinit self-update
+  assert $state equals 1
+  assert "$(strip_ansi "$output")" contains 'is not a git repository'
+  run zi::version
+  assert "$output" contains "v$(<$dir/VERSION)"
+}
 @test 'set-debug' {
   ZINIT+=(DEBUG 'true')
   run +zi-log -n '{dbg} message'
