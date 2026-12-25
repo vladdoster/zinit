@@ -2936,10 +2936,11 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     if (( OPTS[opt_-s,--snippets] || !OPTS[opt_-l,--plugins] )) {
         for snip ( "${files[@]}" ) {
             main_counter=main_counter-1
-            # The continue may cause the tail of processes to fall-through to the following plugins-specific `wait'
-            # Should happen only in a very special conditions
-            # TODO handle this
-            [[ ! -f ${snip:h}/url ]] && continue
+            if [[ ! -f ${snip:h}/url ]] {
+                # This can be the last snippet, so collect the running jobs.
+                .zinit-wait-for-update-jobs snippets
+                continue
+            }
             [[ -f ${snip:h}/id-as ]] && \
                 id_as="$(<${snip:h}/id-as)" || \
                 id_as=
