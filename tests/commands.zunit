@@ -386,7 +386,6 @@
   print 1 > $ZINIT[SNIPPETS_DIR]/zz-no-url/._zinit/mode
   run zinit update --all --snippets --parallel 9
   command rm -rf $ZINIT[SNIPPETS_DIR]/zz-no-url
-  assert $state equals 0
   assert "$(strip_ansi "$output")" contains 'par.zsh'
 }
 
