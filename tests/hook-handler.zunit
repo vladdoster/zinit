@@ -79,6 +79,12 @@
   assert "${(j: :)${(f)output}}" same_as '0 1'
 }
 
+@test 'scheduler hook runs inside a bash completion' {
+  compgen_like() { emulate -L sh; while getopts ab opt -a -b; do :; done; @zinit-scheduler }
+  run compgen_like
+  assert "$output" does_not_contain 'Usage: add-zsh-hook'
+}
+
 @test 'scheduler hook runs under nounset without arguments' {
   nounset_hook() { unset 'ZINIT[lro-data]'; builtin setopt nounset; @zinit-scheduler }
   run nounset_hook

@@ -2647,11 +2647,12 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
             }
         }
     } else {
-        add-zsh-hook -d -- precmd @zinit-scheduler
-        add-zsh-hook -- chpwd @zinit-scheduler
         () {
             builtin emulate -L zsh ${=${options[xtrace]:#off}:+-o xtrace}
             builtin setopt extendedglob
+            # A cd in a bash completion comes here with posix_builtins, which breaks getopts.
+            add-zsh-hook -d -- precmd @zinit-scheduler
+            add-zsh-hook -- chpwd @zinit-scheduler
             # No "+" in this pattern, it will match only "1531252764"
             # in "1531252764+2" and replace it with current time.
             ZINIT_TASKS=( ${ZINIT_TASKS[@]/(#b)([0-9]##)(*)/$(( ${match[1]} <= 1 ? ${match[1]} : ___t ))${match[2]}} )
