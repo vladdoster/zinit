@@ -793,11 +793,19 @@ builtin setopt noaliases
 
     return 0 # testable
 } # ]]]
+# FUNCTION: .zinit-set-function [[[
+# Defines function $1 with body $2. Under allexport, zsh also exports each
+# assignment to functions[name] as an environment variable called name.
+.zinit-set-function() {
+    builtin setopt localoptions noallexport
+    functions[$1]=$2
+} # ]]]
 # FUNCTION: .zinit-tmp-subst-on [[[
 # Turn on temporary substituting of functions of builtins and functions according to passed
 # mode ("load", "light", "light-b" or "compdef"). The temporary substituting of functions is
 # to gather report data, and to hijack 'autoload', 'bindkey' and 'compdef' calls.
 .zinit-tmp-subst-on() {
+    builtin setopt localoptions noallexport
     local mode="$1"
 
     # Enable temporary substituting of functions only once.
@@ -868,7 +876,7 @@ builtin setopt noaliases
 # Turn off temporary substituting of functions completely for a given mode ("load", "light",
 # "light-b" (i.e. the `trackbinds' mode) or "compdef").
 .zinit-tmp-subst-off() {
-    builtin setopt localoptions noerrreturn noerrexit extendedglob warncreateglobal \
+    builtin setopt localoptions noallexport noerrreturn noerrexit extendedglob warncreateglobal \
         typesetsilent noshortloops unset noaliases
     local mode="$1"
 
@@ -1430,12 +1438,12 @@ builtin setopt noaliases
     if [[ $1 == set ]]; then
         ZINIT[___m_bkp]="${functions[m]}"
         setopt noaliases
-        functions[m]="${functions[+zi-log]}"
+        .zinit-set-function m "${functions[+zi-log]}"
         setopt aliases
     elif [[ $1 == unset ]]; then
         if [[ -n ${ZINIT[___m_bkp]} ]]; then
             setopt noaliases
-            functions[m]="${ZINIT[___m_bkp]}"
+            .zinit-set-function m "${ZINIT[___m_bkp]}"
             setopt aliases
         else
             noglob unset functions[m]
@@ -1559,7 +1567,7 @@ builtin setopt noaliases
         if [[ ${ZINIT[TMP_SUBST]} = inactive ]]; then
             # Temporary substituting of functions code is inlined from .zinit-tmp-subst-on.
             (( ${+functions[compdef]} )) && ZINIT[bkp-compdef]="${functions[compdef]}" || builtin unset "ZINIT[bkp-compdef]"
-            functions[compdef]=':zinit-tmp-subst-compdef "$@";'
+            .zinit-set-function compdef ':zinit-tmp-subst-compdef "$@";'
             ZINIT[TMP_SUBST]=1
         else
             (( ++ ZINIT[TMP_SUBST] ))
@@ -1611,7 +1619,7 @@ builtin setopt noaliases
 
         [[ ${ICE[atload][1]} = "!" ]] && { .zinit-add-report "$id_as" "Note: Starting to track the atload'!…' ice…"; ZERO="$local_dir/$dirname/-atload-"; local ___oldcd="$PWD" ___oldoldpwd="$OLDPWD"; { (( ${+ICE[nocd]} == 0 )) && { .zinit-cd-quiet "$local_dir/$dirname" && builtin eval "${ICE[atload]#\!}"; ((1)); } || eval "${ICE[atload]#\!}"; } always { .zinit-restore-dir "$___oldcd" "$___oldoldpwd"; }; ((1)); }
 
-        (( -- ZINIT[TMP_SUBST] == 0 )) && { ZINIT[TMP_SUBST]=inactive; builtin setopt noaliases; (( ${+ZINIT[bkp-compdef]} )) && functions[compdef]="${ZINIT[bkp-compdef]}" || unfunction compdef; (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases; }
+        (( -- ZINIT[TMP_SUBST] == 0 )) && { ZINIT[TMP_SUBST]=inactive; builtin setopt noaliases; (( ${+ZINIT[bkp-compdef]} )) && .zinit-set-function compdef "${ZINIT[bkp-compdef]}" || unfunction compdef; (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases; }
     elif [[ -n ${opts[(r)--command]} || ${ICE[as]} = command ]]; then
         [[ ${+ICE[pick]} = 1 && -z ${ICE[pick]} ]] && \
             ICE[pick]="${id_as:t}"
@@ -1637,7 +1645,7 @@ builtin setopt noaliases
             if [[ ${ZINIT[TMP_SUBST]} = inactive ]]; then
                 # Temporary substituting of functions code is inlined from .zinit-tmp-subst-on.
                 (( ${+functions[compdef]} )) && ZINIT[bkp-compdef]="${functions[compdef]}" || builtin unset "ZINIT[bkp-compdef]"
-                functions[compdef]=':zinit-tmp-subst-compdef "$@";'
+                .zinit-set-function compdef ':zinit-tmp-subst-compdef "$@";'
                 ZINIT[TMP_SUBST]=1
             else
                 (( ++ ZINIT[TMP_SUBST] ))
@@ -1666,7 +1674,7 @@ builtin setopt noaliases
         [[ ${ICE[atload][1]} = "!" ]] && { .zinit-add-report "$id_as" "Note: Starting to track the atload'!…' ice…"; ZERO="$local_dir/$dirname/-atload-"; local ___oldcd="$PWD" ___oldoldpwd="$OLDPWD"; { (( ${+ICE[nocd]} == 0 )) && { .zinit-cd-quiet "$local_dir/$dirname" && builtin eval "${ICE[atload]#\!}"; ((1)); } || eval "${ICE[atload]#\!}"; } always { .zinit-restore-dir "$___oldcd" "$___oldoldpwd"; }; ((1)); }
 
         [[ -n ${ICE[src]} || -n ${ICE[multisrc]} || ${ICE[atload][1]} = "!" ]] && {
-            (( -- ZINIT[TMP_SUBST] == 0 )) && { ZINIT[TMP_SUBST]=inactive; builtin setopt noaliases; (( ${+ZINIT[bkp-compdef]} )) && functions[compdef]="${ZINIT[bkp-compdef]}" || unfunction compdef; (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases; }
+            (( -- ZINIT[TMP_SUBST] == 0 )) && { ZINIT[TMP_SUBST]=inactive; builtin setopt noaliases; (( ${+ZINIT[bkp-compdef]} )) && .zinit-set-function compdef "${ZINIT[bkp-compdef]}" || unfunction compdef; (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases; }
         }
     elif [[ ${ICE[as]} = completion ]]; then
         ((1))
@@ -1870,7 +1878,7 @@ builtin setopt noaliases
         [[ ${ICE[atinit]} = '!'* || -n ${ICE[src]} || -n ${ICE[multisrc]} || ${ICE[atload][1]} = "!" ]] && {
             if [[ ${ZINIT[TMP_SUBST]} = inactive ]]; then
                 (( ${+functions[compdef]} )) && ZINIT[bkp-compdef]="${functions[compdef]}" || builtin unset "ZINIT[bkp-compdef]"
-                functions[compdef]=':zinit-tmp-subst-compdef "$@";'
+                .zinit-set-function compdef ':zinit-tmp-subst-compdef "$@";'
                 ZINIT[TMP_SUBST]=1
             else
                 (( ++ ZINIT[TMP_SUBST] ))
@@ -1898,7 +1906,7 @@ builtin setopt noaliases
         [[ ${ICE[atload][1]} = "!" ]] && { .zinit-add-report "$___id_as" "Note: Starting to track the atload'!…' ice…"; ZERO="$___pdir_orig/-atload-"; local ___oldcd="$PWD" ___oldoldpwd="$OLDPWD"; { (( ${+ICE[nocd]} == 0 )) && { .zinit-cd-quiet "$___pdir_orig" && builtin eval "${ICE[atload]#\!}"; ((1)); } || eval "${ICE[atload]#\!}"; } always { .zinit-restore-dir "$___oldcd" "$___oldoldpwd"; }; ((1)); }
 
         [[ ${ICE[atinit]} = '!'* || -n ${ICE[src]} || -n ${ICE[multisrc]} || ${ICE[atload][1]} = "!" ]] && {
-            (( -- ZINIT[TMP_SUBST] == 0 )) && { ZINIT[TMP_SUBST]=inactive; builtin setopt noaliases; (( ${+ZINIT[bkp-compdef]} )) && functions[compdef]="${ZINIT[bkp-compdef]}" || unfunction compdef; (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases; }
+            (( -- ZINIT[TMP_SUBST] == 0 )) && { ZINIT[TMP_SUBST]=inactive; builtin setopt noaliases; (( ${+ZINIT[bkp-compdef]} )) && .zinit-set-function compdef "${ZINIT[bkp-compdef]}" || unfunction compdef; (( ZINIT[ALIASES_OPT] )) && builtin setopt aliases; }
         }
     elif [[ ${ICE[as]} = completion ]]; then
         ((1))

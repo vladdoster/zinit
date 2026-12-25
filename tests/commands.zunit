@@ -791,3 +791,18 @@
   done
   assert "$left" is_empty
 }
+
+@test 'load, light: allexport puts no function body into the environment' {
+  local dir="$ZINIT[PLUGINS_DIR]/tst---allexp"
+  command mkdir -p $dir
+  print ': plugin' > $dir/allexp.plugin.zsh; print ': snippet' > $zi_test_dir/allexp.zsh
+  load_exported() {
+    builtin setopt allexport
+    zinit load tst/allexp; zinit light tst/allexp; zinit as'command' atload'!:' for tst/allexp
+    zinit snippet $zi_test_dir/allexp.zsh &>/dev/null
+    command env
+  }
+  run load_exported
+  local -a leaked=( ${(M)${(f)output}:#(autoload|bindkey|zstyle|alias|zle|compdef|m)=*} )
+  assert "$leaked" is_empty
+}
