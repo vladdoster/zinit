@@ -422,3 +422,14 @@
   assert "$output" contains '"^Xn" undo'
   assert "$output" does_not_contain 'redo'
 }
+
+@test 'ziextract does not run a program that ends in .exe' {
+  local workdir=$(mktemp -d)
+  print '#!/bin/sh\ntouch started' > $workdir/jq-win32.exe
+  _zi_extract_exe() { cd "$workdir" && ziextract jq-win32.exe }
+  run _zi_extract_exe
+  assert $state equals 0
+  assert "$(command ls $workdir)" same_as 'jq-win32.exe'
+  assert "$workdir/jq-win32.exe" is_executable
+  command rm -rf "$workdir"
+}
