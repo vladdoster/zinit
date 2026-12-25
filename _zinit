@@ -21,7 +21,7 @@ __zinit_commands(){
     'cdlist:Show compdef replay list'
     'cdreplay:Replay compdef list'
     'cenable:Enable completions'
-    'changes:View plugins git log'
+    'changes:View the git log of a plugin'
     'compile:Compile plugin (or all plugins if --all passed)'
     'compiled:List of compiled plugins'
     'compinit:Refresh installed completions'
@@ -32,27 +32,29 @@ __zinit_commands(){
     'cuninstall:Uninstall completions for plugin'
     'debug:Functions for debugging Zinit'
     'delete:Uninstall a plugin or snippet'
-    'edit:Edit a plugins or snippet with \$EDITOR'
+    'edit:Edit a plugin or snippet with $EDITOR'
     'env-whitelist:Specify names (also patterns) of parameters to be left unchanged during an unload'
-    'glance:Look at plugins source'
+    'fpath:Add plugin folder to $FPATH'
+    'glance:Look at the source of a plugin'
     'help:Usage information'
-    'load:Load plugin'
+    'ice:Add ice modifiers to the next command'
+    'light:Load plugin without tracking'
+    'load:Load plugin with tracking'
     'man:Display Zinit'\''s manpage'
     'module:Manage binary Zsh module shipped with Zinit'
     'plugins:List status of all installed plugins'
-    'recall:Fetch saved ice modifiers and construct '
+    'recall:Fetch saved ice modifiers and construct a `zinit ice` command'
     'recently:Show plugins that changed recently'
-    'report:Show plugins report'
-    'run:Run a command inside plugins folder'
+    'report:Show the report of a plugin'
+    'run:Run a command in the folder of a plugin'
     'self-update:Fetch the newest version of Zinit from GitHub using `git`(1) and recompile'
     'snippet:Source a local or remote file'
     'snippets:List status of all installed snippets'
-    'srv:Control a service, command'
+    'srv:Control a service'
     'status:Git status for plugin'
     'stress:Test plugin for compatibility with set of options'
     'times:Display brief statistics for your Zinit installation'
     'uncompile:Remove compiled plugin'
-    'uninstall:Uninstall a formula or cask'
     'unload:Unload a plugin or snippet'
     'update:Upgrade outdated plugins and snippets using the same options they were originally installed with'
     'version:Print the version numbers of Zinit to standard output'
@@ -89,7 +91,7 @@ __zinit_installed_plugins(){
   # [[ -prefix '-' ]] && return 0
   typeset -a list
   local expl
-  list=( "${ZINIT[PLUGINS_DIR]}"/*(N:t) )
+  list=( "${ZINIT[PLUGINS_DIR]}"/*(N-/:t) )
   list=( "${list[@]//---//}" )
   list=( "${list[@]:#_local/zinit}" )
   list=( "${list[@]:#custom}" )
@@ -116,34 +118,35 @@ __zinit_list_aliases(){
 
 # FUNCTION: _zinit_add_fpath [[[
 _zinit_add_fpath(){
-  _arguments -A \
-    '(-h --help)'{-h,--help}'[Show this help message]' && ret=0
+  _arguments \
+    '(-f --front)'{-f,--front}'[Prepend the directory to $fpath]' \
+    '1:plugin:__zinit_installed_plugins' \
+    '2:subdirectory:' && ret=0
 } # ]]]
 # FUNCTION: _zinit_bindkeys [[[
 _zinit_bindkeys(){
-  _message 'Hit enter to list the defined key bindings replay' && ret=0
+  _message 'Hit enter to list the defined key bindings' && ret=0
 } # ]]]
 # FUNCTION: _zinit_cclear [[[
 _zinit_cclear(){
-  _arguments -A \
-    '(-h --help)'{-h,--help}'[Show this help message]' \
-    '(-q --quiet)'{-q,--quiet}'[Turn off messages from the operation]' \
-    && ret=0
+  _message 'Hit enter to remove stray completions' && ret=0
 } # ]]]
 # FUNCTION: _zinit_cd [[[
 _zinit_cd(){
-  _arguments - plugin '1::plugin:__zinit_installed_plugins' && ret=0
+  _arguments '1:installed:__zinit_installed' && ret=0
 } # ]]]
 # FUNCTION: _zinit_cdclear [[[
 _zinit_cdclear(){
-  _arguments -A \
+  _arguments \
     '(-h --help)'{-h,--help}'[Show this help message]' \
     '(-q --quiet)'{-q,--quiet}'[Turn off messages from the operation]' \
     && ret=0
 } # ]]]
 # FUNCTION: _zinit_cdisable [[[
 _zinit_cdisable(){
-  _message 'Press enter to disable completions' && ret=0
+  local -a names=( $ZINIT[COMPLETIONS_DIR]/_[^_.]*~*.zwc(N:t) )
+  names=( ${names#_} )
+  _arguments "1:enabled completion:($names)" && ret=0
 } # ]]]
 # FUNCTION: _zinit_cdlist [[[
 _zinit_cdlist(){
@@ -151,18 +154,19 @@ _zinit_cdlist(){
 } # ]]]
 # FUNCTION: _zinit_cdreplay [[[
 _zinit_cdreplay(){
-  _arguments -A \
+  _arguments \
     '(-h --help)'{-h,--help}'[Show this help message]' \
     '(-q --quiet)'{-q,--quiet}'[Turn off messages from the operation]' \
     && ret=0
 } # ]]]
 # FUNCTION: _zinit_cenable [[[
 _zinit_cenable(){
-  _message 'Hit enter to enable completions' && ret=0
+  local -a names=( $ZINIT[COMPLETIONS_DIR]/[^_.]*~*.zwc(N:t) )
+  _arguments "1:disabled completion:($names)" && ret=0
 } # ]]]
 # FUNCTION: _zinit_changes [[[
 _zinit_changes(){
-  _message 'View git log of a plugin' && ret=0
+  _arguments '1:plugin:__zinit_installed_plugins' && ret=0
 } # ]]]
 # FUNCTION: _zinit_compiled [[[
 _zinit_compiled(){
@@ -221,22 +225,29 @@ _zinit_delete(){
       {-c,--clean}'[Delete only the currently-not loaded plugins and snippets]' \
     && ret=0
 } # ]]]
+# FUNCTION: _zinit_debug [[[
 _zinit_debug(){
   _arguments \
     '1: :_zinit_debug_cmds'
 } # ]]]
 # FUNCTION: _zinit_edit [[[
 _zinit_edit(){
-  _arguments \
-    - installed '*::plugin:__zinit_installed_plugins' \
-    - snippet '*::snippet:__zinit_installed_snippets' && ret=0
+  _arguments '1:installed:__zinit_installed' && ret=0
 } # ]]]
 # FUNCTION: _zinit_env_whitelist [[[
 _zinit_env_whitelist(){
-  _arguments -A \
+  _arguments \
     '(-h --help)'{-h,--help}'[Show this help message]' \
     '(-v --verbose)'{-v,--verbose}'[Make some output more verbose]' \
+    '*:parameter:_parameters' \
     && ret=0
+} # ]]]
+# FUNCTION: _zinit_fpath [[[
+_zinit_fpath(){
+  _arguments \
+    '(-f --front)'{-f,--front}'[Prepend the directory to $fpath]' \
+    '1:plugin:__zinit_installed_plugins' \
+    '2:subdirectory:' && ret=0
 } # ]]]
 # FUNCTION: _zinit_glance [[[
 _zinit_glance(){
@@ -246,6 +257,15 @@ _zinit_glance(){
 _zinit_help(){
   _message 'Hit enter for usage information' && ret=0
 } # ]]]
+# FUNCTION: _zinit_ice [[[
+_zinit_ice(){
+  local -a flags=( ${(s.|.)${ZINIT[nval-ice-list]//\\/}} ) ices expl
+  ices=( ${(s.|.)${ZINIT[ice-list]//\\/}} ${(@)${(@Akons:|:u)${ZINIT_EXTS[ice-mods]//\'\'/}}/(#s)<->-/} )
+  ices=( ${(u)ices:#(.*|teleid|dynamic-unscope)} )
+  _wanted ices expl 'ice' compadd -a flags && ret=0
+  ices=( ${ices:|flags} )
+  _wanted ices expl 'ice' compadd -S '"' -a ices && ret=0
+} # ]]]
 # FUNCTION: _zinit_man [[[
 _zinit_man(){
   _message "Hit enter to view the Zinit man page" && ret=0
@@ -253,7 +273,8 @@ _zinit_man(){
 # FUNCTION: _zinit_module [[[
 _zinit_module(){
   _arguments \
-    - subcommand '*::subcommand:(build help info)' && ret=0
+    '1:subcommand:(build help info)' \
+    '2:option:'${${(M)words[2]:#build}:+'(--clean)'}${${(M)words[2]:#info}:+'(--link)'} && ret=0
 } # ]]]
 # FUNCTION: _zinit_plugins [[[
 _zinit_plugins(){
@@ -261,25 +282,28 @@ _zinit_plugins(){
 } # ]]]
 # FUNCTION: _zinit_recall [[[
 _zinit_recall(){
-  _message 'Hit enter to list the defined key bindings replay' && ret=0
+  _arguments '1:installed:__zinit_installed' && ret=0
 } # ]]]
 # FUNCTION: _zinit_recently [[[
 _zinit_recently(){
-  ret=0
+  _arguments '1:time, for example 1.month:' && ret=0
 } # ]]]
 # FUNCTION: _zinit_report [[[
 _zinit_report(){
-  _message 'Hit enter to list the defined key bindings replay' && ret=0
+  _arguments \
+    '(1)--all[Show the reports of all plugins]' \
+    '(--all)1:plugin:__zinit_installed_plugins' && ret=0
 } # ]]]
 # FUNCTION: _zinit_run [[[
 _zinit_run(){
   _arguments \
-    - installed '1:installed:__zinit_installed' \
-    '2:command to run:' && ret=0
+    '(-l --last 1)'{-l,--last}'[Use the plugin of the previous run]' \
+    '1:installed:__zinit_installed' \
+    '*:::command:_normal' && ret=0
 } # ]]]
 # FUNCTION: _zinit_self_update [[[
 _zinit_self_update(){
-  _arguments -A \
+  _arguments \
     '(-h --help)'{-h,--help}'[Show this help message]' \
     '(-n --no-pager)'{-n,--no-pager}'[Disable the use of the pager]' \
     '(-q --quiet)'{-q,--quiet}'[Turn off messages from the operation]' \
@@ -287,11 +311,12 @@ _zinit_self_update(){
 } # ]]]
 # FUNCTION: _zinit_snippet [[[
 _zinit_snippet(){
-  _arguments -A '-*' \
+  _arguments \
     '(-x --command)'{-x,--command}'[Make the snippet executable and add it to $PATH]' \
     '(-f --force)'{-f,--force}'[Force new download of the snippet file]' \
-    '(-h --help)'{-h,--help}'[Show this help message]'
-  _arguments - snippet '*::snippet:__zinit_installed_snippets' && ret=0
+    '(-h --help)'{-h,--help}'[Show this help message]' \
+    '1: : _alternative "snippets:installed snippet:__zinit_installed_snippets" "files:file:_files"' \
+    && ret=0
 } # ]]]
 # FUNCTION: _zinit_snippets [[[
 _zinit_snippets(){
@@ -299,22 +324,27 @@ _zinit_snippets(){
 } # ]]]
 # FUNCTION: _zinit_srv [[[
 _zinit_srv(){
-  _message 'Hit enter to control a service' && ret=0
+  local -a services=( $ZINIT[SERVICES_DIR]/*.fifo(N:t:r) )
+  _arguments \
+    "1:service:($services)" \
+    '2:command:(next quit restart start stop)' && ret=0
 } # ]]]
 # FUNCTION: _zinit_status [[[
 _zinit_status(){
-  _message 'Display current status of Zinit' && ret=0
+  _arguments \
+    '(1)--all[Show the status of all plugins and snippets]' \
+    '(--all)1:installed:__zinit_installed' && ret=0
 } # ]]]
 # FUNCTION: _zinit_stress [[[
 _zinit_stress(){
-  _message 'Stress' && ret=0
+  _arguments '1:plugin:__zinit_installed_plugins' && ret=0
 } # ]]]
 # FUNCTION: _zinit_times [[[
 _zinit_times(){
   _arguments \
-    '--help[Show this help message]' \
+    '(-h --help)'{-h,--help}'[Show this help message]' \
     + '(operation)' \
-      '(-a --all)'{-a,--all}'[show both load times and loading moments]' \
+      '(-a --all)'{-a,--all}'[Show both load times and loading moments]' \
       '(-m --moments)'{-m,--moments}'[Display loading moments]' \
       '(-s --seconds)'{-s,--seconds}'[Load times displayed in seconds]' \
   && ret=0
@@ -329,13 +359,9 @@ _zinit_uncompile(){
       '*::installed:__zinit_installed' \
     && ret=0
 } # ]]]
-# FUNCTION: _zinit_uninstall [[[
-_zinit_uninstall(){
-  _message 'Hit enter to uninstall a formula or cask' && ret=0
-} # ]]]
 # FUNCTION: _zinit_unload [[[
 _zinit_unload(){
-  _arguments -A \
+  _arguments \
     '(-h --help)'{-h,--help}'[Show this help message]' \
     '(-q --quiet)'{-q,--quiet}'[Turn off messages from the operation]' \
     - installed '*:installed:__zinit_installed'
@@ -365,15 +391,26 @@ _zinit_zstatus(){
   _message 'Hit enter to show the overall Zinit status' && ret=0
 } # ]]]
 # FUNCTION: _zinit_load [[[
-_zinit_load() {
-  _message 'Hit enter to list the defined key bindings replay' && ret=0
+_zinit_load(){
+  _arguments \
+    '(-h --help)'{-h,--help}'[Show this help message]' \
+    '1: : _alternative "plugins:installed plugin:__zinit_installed_plugins" "directories:directory:_files -/"' \
+    && ret=0
+} # ]]]
+# FUNCTION: _zinit_light [[[
+_zinit_light(){
+  _arguments \
+    '(-h --help)'{-h,--help}'[Show this help message]' \
+    '(-b --bindkeys)'{-b,--bindkeys}'[Track only the bindkey calls]' \
+    '1: : _alternative "plugins:installed plugin:__zinit_installed_plugins" "directories:directory:_files -/"' \
+    && ret=0
 } # ]]]
 
 # FUNCTION: _zinit [[[
 _zinit(){
   local curcontext="$curcontext" state state_descr line expl
   local tmp ret=1
-  _arguments -A \
+  _arguments \
     '(-h --help)'{-h,--help}'[Show this help message]'
   _arguments -C \
     "1: :->cmds" \

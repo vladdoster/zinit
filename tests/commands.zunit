@@ -485,6 +485,18 @@
   done
 }
 
+@test '_zinit: completes the commands that zinit has' {
+  local src=$ZINIT[BIN_DIR]/_zinit cmd
+  local -a offered=( ${(f)"$(sed -n "/^  commands=(/,/^  )/s/^    '\([a-z-]*\):.*/\1/p" $src)"} )
+  local -a known=( ${(o)${(s.|.)ZINIT[cmds]}:#-*} )
+  offered=( ${(o)offered} )
+  assert "$known" same_as "$offered"
+  for cmd in $offered; do
+    run grep -c "^_zinit_${cmd//-/_}()" $src
+    assert $output equals 1
+  done
+}
+
 @test 'gh-r: selects a release asset for the host' {
   (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
   # pick <system> <machine> <asset>... prints the name of the selected asset
