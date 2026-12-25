@@ -1400,9 +1400,10 @@ builtin setopt noaliases
         # Create ZINIT[MAN_DIR]/man{1..9}
         command mkdir 2>/dev/null -p ${~ZINIT[MAN_DIR]}/man{1..9}
     }
-    # Copy Zinit manpage so that man is able to find it
-    [[ ! -f $ZINIT[MAN_DIR]/man1/zinit.1 || \
-        $ZINIT[MAN_DIR]/man1/zinit.1 -ot $ZINIT[BIN_DIR]/doc/zinit.1 ]] && {
+    # Copy Zinit manpage so that man is able to find it. Homebrew and Nix move it
+    # out of BIN_DIR.
+    [[ -f $ZINIT[BIN_DIR]/doc/zinit.1 && ( ! -f $ZINIT[MAN_DIR]/man1/zinit.1 || \
+        $ZINIT[MAN_DIR]/man1/zinit.1 -ot $ZINIT[BIN_DIR]/doc/zinit.1 ) ]] && {
         command mkdir -p $ZINIT[MAN_DIR]/man1
         command cp -f $ZINIT[BIN_DIR]/doc/zinit.1 $ZINIT[MAN_DIR]/man1
     }
@@ -3045,7 +3046,11 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
            .zinit-run "${@[2-correct,-1]}"
            ;;
        (man)
-           man "${ZINIT[BIN_DIR]}/doc/zinit.1"
+           if [[ -f $ZINIT[BIN_DIR]/doc/zinit.1 ]]; then
+               man "${ZINIT[BIN_DIR]}/doc/zinit.1"
+           else
+               man zinit
+           fi
            ;;
        (env-whitelist)
             shift

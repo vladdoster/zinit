@@ -314,6 +314,16 @@
   assert "$(strip_ansi "$output")" contains 'L _local/tst'
 }
 
+@test 'source: prints no error when the package has no manpage' {
+  prepare_without_manpage() {
+    ZINIT[BIN_DIR]=$ZINIT[HOME_DIR]/no-doc
+    ZINIT[MAN_DIR]=$ZINIT[HOME_DIR]/no-man ZINIT[HOME_READY]=
+    .zinit-prepare-home
+  }
+  run prepare_without_manpage
+  assert "$output" is_empty
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit
