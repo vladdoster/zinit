@@ -329,11 +329,11 @@ ZINIT[EXTENDED_GLOB]=""
         # Compute for elements in left column,
         # ones that will be paded with spaces
         if (( count ++ % 2 != 0 )); then
-            [[ "${#f}" -gt "$longest_left" ]] && longest_left="${#f}"
-            cur_left_len="${#f}"
+            (( ${(m)#f} > longest_left )) && longest_left=${(m)#f}
+            cur_left_len=${(m)#f}
         else
-            cur_left_len+="${#f}"
-            cur_left_len+=1 # For separating space
+            cur_left_len+=${(m)#f}
+            cur_left_len+=2 # column gap
             [[ "$cur_left_len" -gt "$longest" ]] && longest="$cur_left_len"
         fi
     done
@@ -347,7 +347,7 @@ ZINIT[EXTENDED_GLOB]=""
 
         if (( COLUMNS >= longest )); then
             if (( count ++ % 2 != 0 )); then
-                answer+="${(r:longest_left+1:: :)f}"
+                answer+="${(r:longest_left+2:: :)f}"
             else
                 answer+="$f"$'\n'
             fi
@@ -383,14 +383,14 @@ ZINIT[EXTENDED_GLOB]=""
     integer longest=0
     local k
     for k in "${(kon)opts[@]}"; do
-        [[ "${#k}" -gt "$longest" ]] && longest="${#k}"
+        (( ${(m)#k} > longest )) && longest=${(m)#k}
     done
 
     # Output in one column
     local txt
     for k in "${(kon)opts[@]}"; do
         [[ "${opts[$k]}" = "on" ]] && txt="was unset" || txt="was set"
-        REPLY+="${(r:longest+1:: :)k}$txt"$'\n'
+        REPLY+="${(r:longest+2:: :)k}$txt"$'\n'
     done
 } # ]]]
 # FUNCTION: .zinit-format-env [[[
@@ -438,16 +438,14 @@ ZINIT[EXTENDED_GLOB]=""
     elem_post=( "${(z)ZINIT[PARAMETERS_POST__$uspl2]}" )
 
     # Find longest key and longest value
-    integer longest=0 vlongest1=0 vlongest2=0
+    integer longest=0 vlongest1=0
     local v1 v2
     for k in "${(k)elem_post[@]}"; do
         k="${(Q)k}"
-        [[ "${#k}" -gt "$longest" ]] && longest="${#k}"
+        (( ${(m)#k} > longest )) && longest=${(m)#k}
 
         v1="${(Q)elem_pre[$k]}"
-        v2="${(Q)elem_post[$k]}"
-        [[ "${#v1}" -gt "$vlongest1" ]] && vlongest1="${#v1}"
-        [[ "${#v2}" -gt "$vlongest2" ]] && vlongest2="${#v2}"
+        (( ${(m)#v1} > vlongest1 )) && vlongest1=${(m)#v1}
     done
 
     # Enumerate parameters that changed. A key
@@ -458,10 +456,9 @@ ZINIT[EXTENDED_GLOB]=""
         v2="${(Q)elem_post[$k]}"
         k="${(Q)k}"
 
-        k="${(r:longest+1:: :)k}"
-        v1="${(l:vlongest1+1:: :)v1}"
-        v2="${(r:vlongest2+1:: :)v2}"
-        answer+="$k ${infoc}[$v1 -> $v2]${ZINIT[col-rst]}"$'\n'
+        k="${(r:longest:: :)k}"
+        v1="${(l:vlongest1:: :)v1}"
+        answer+="$k  ${infoc}[$v1 -> $v2]${ZINIT[col-rst]}"$'\n'
     done
 
     [[ -n "$answer" ]] && REPLY="$answer"
@@ -983,10 +980,11 @@ ZINIT[EXTENDED_GLOB]=""
         fi
 
         if (( unknown == 1 || stray == 1 )); then
-            builtin print -n "Removing completion: ${(r:longest+1:: :)c} $REPLY"
-            (( disabled )) && builtin print -n " ${ZINIT[col-error]}[disabled]${ZINIT[col-rst]}"
-            (( unknown )) && builtin print -n " ${ZINIT[col-error]}[unknown file]${ZINIT[col-rst]}"
-            (( stray )) && builtin print -n " ${ZINIT[col-error]}[stray]${ZINIT[col-rst]}"
+            +zi-log -n "{m} Removing completion "
+            builtin print -rn -- "${(r:longest:: :)c}  $REPLY"
+            (( disabled )) && +zi-log -n " {error}[disabled]{rst}"
+            (( unknown )) && +zi-log -n " {error}[unknown file]{rst}"
+            (( stray )) && +zi-log -n " {error}[stray]{rst}"
             builtin print
             command rm -f "$cpath"
         fi
@@ -1931,8 +1929,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         .zinit-find-completion-files "$pp"
         completions=( $reply )
         if [[ "${#completions[@]}" -gt 0 ]]; then
-            local pd="${pp:t}"
-            [[ "${#pd}" -gt "$longest" ]] && longest="${#pd}"
+            local pd="${${pp:t}//---//}"
+            (( ${(m)#pd} > longest )) && longest=${(m)#pd}
         fi
     done
 
@@ -1955,22 +1953,22 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 fi
             done
 
+            local mark
             if [[ "$all_installed" -eq "${#completions[@]}" ]]; then
-                builtin print -n "${ZINIT[col-p]}[-]${ZINIT[col-rst]} "
+                mark="${ZINIT[col-p]}[-]${ZINIT[col-rst]} "
             elif [[ "$all_installed" -eq "0" ]]; then
-                builtin print -n "${ZINIT[col-info]}[+]${ZINIT[col-rst]} "
+                mark="${ZINIT[col-info]}[+]${ZINIT[col-rst]} "
             else
-                builtin print -n "${ZINIT[col-error]}[+-]${ZINIT[col-rst]} "
+                mark="${ZINIT[col-error]}[+-]${ZINIT[col-rst]}"
             fi
 
             # Convert directory name to colorified $user/$plugin
             .zinit-any-colorify-as-uspl2 "${pp:t}"
 
-            # Adjust for escape code (nasty, utilizes fact that
-            # ${ZINIT[col-rst]} is used twice, so as a $ZINIT_COL)
-            integer adjust_ec=$(( ${#ZINIT[col-rst]} * 2 + ${#ZINIT[col-uname]} + ${#ZINIT[col-pname]} ))
-
-            builtin print "${(r:longest+adjust_ec:: :)REPLY} ${(j:, :)completions}"
+            # pad by the visible width, the name holds escape codes
+            local plain=${REPLY//$'\e'\[[0-9;]#m/}
+            integer pad=$(( longest - ${(m)#plain} ))
+            builtin print -r -- "$mark  $REPLY${(l:pad:: :):-}  ${(j:, :)completions}"
         fi
     done
 } # ]]]
@@ -2164,14 +2162,14 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     local -a unpacked
     for c in "${packs[@]}"; do
         unpacked=( "${(Q@)${(z@)c}}" )
-        [[ "${#unpacked[1]}" -gt "$longest" ]] && longest="${#unpacked[1]}"
+        (( ${(m)#unpacked[1]} > longest )) && longest=${(m)#unpacked[1]}
     done
 
     for c in "${packs[@]}"; do
         unpacked=( "${(Q@)${(z@)c}}" ) # TODO: ${(Q)${(z@)c}[@]} ?
 
         .zinit-any-colorify-as-uspl2 "$unpacked[2]"
-        builtin print -n "${(r:longest+1:: :)unpacked[1]} $REPLY"
+        builtin print -rn -- "${(r:longest:: :)unpacked[1]}  $REPLY"
 
         (( unpacked[3] & 0x1 )) && builtin print -n " ${ZINIT[col-error]}[disabled]${ZINIT[col-rst]}"
         (( unpacked[3] & 0x2 )) && builtin print -n " ${ZINIT[col-error]}[unknown file, clean with cclear]${ZINIT[col-rst]}"
@@ -2295,8 +2293,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     local -a tmp
 
     (( OPTS[opt_-m,--moments] )) && \
-        { builtin print "Plugin loading moments (relative to the first prompt):"; ((1)); } || \
-        builtin print "Plugin loading times:"
+        { +zi-log "{m} Plugin loading moments, relative to the first prompt"; ((1)); } || \
+        +zi-log "{m} Plugin loading times"
 
     for entry in "${(@on)ZINIT[(I)TIME_[0-9]##_*]}"; do
         entry2="${entry#TIME_[0-9]##_}"
@@ -2331,10 +2329,10 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         if (( OPTS[opt_-m,--moments] )); then
             line="$attime"
         elif (( OPTS[opt_-a,--all] )); then
-            line="$attime $line"
+            line="$attime  $line"
         fi
 
-        line="$line - $REPLY"
+        line="$line  $REPLY"
 
         if [[ ${sice[as]} == "command" ]]; then
             line="$line (command)"
