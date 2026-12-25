@@ -2052,9 +2052,12 @@ builtin setopt noaliases
         (( ___nolast )) && { builtin print -r "$___id_as" >! ${ZINIT[BIN_DIR]}/last-run-object.txt; }
         ZINIT[last-run-plugin]="$___id_as"
         eval "${___cmd[@]}"
+        integer ___rc=$?
         .zinit-restore-dir "$___oldcd" "$___oldoldpwd"
+        return ___rc
     else
         +zi-log "{u-warn}Error{b-warn}:{rst} no such plugin or snippet."
+        return 1
     fi
 } # ]]]
 
@@ -3045,7 +3048,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
            .zinit-add-fpath "${@[2-correct,-1]}"
            ;;
        (run)
-           .zinit-run "${@[2-correct,-1]}"
+           .zinit-run "${@[2-correct,-1]}"; ___retval=$?
            ;;
        (man)
            if [[ -f $ZINIT[BIN_DIR]/doc/zinit.1 ]]; then
@@ -3084,7 +3087,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     ;;
                 (delete)
                     shift
-                    .zinit-delete "$@"
+                    .zinit-delete "$@"; ___retval=$?
                     ;;
                 (times)
                     .zinit-show-times "${@[2-correct,-1]}"
@@ -3236,12 +3239,16 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     zparseopts -D -F -K -- {a,-all}=all {h,-help}=help {q,-quiet}=quiet || return
                     if (( $#help )); then
                         print "Usage:"
-                        print "  zinit ${0} <options> <plugin>"
+                        print "  zinit $action [options] [plugins...]"
                         print " "
                         print "Options:"
-                        print "  -a, --all       Checkout the specified branch"
-                        print "  -h, --help      Checkout the specified branch"
-                        print "  -q, --quiet     Checkout the specified tag or commit"
+                        print "  -a, --all       ${(C)action} all plugins"
+                        print "  -h, --help      Show list of command-line options"
+                        print "  -q, --quiet     Make some output more quiet"
+                        return 0
+                    fi
+                    if (( ! $# && ! $#all )); then
+                        +zi-log "{e} Argument needed, try: {cmd}zinit $action --help{rst}"; return 1
                     fi
                     if (( $#all )); then
                         .zinit-compile-uncompile-all ${action}; ___retval="${?}"
@@ -3261,7 +3268,12 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     .zinit-list-compdef-replay
                     ;;
                 ((c(hanges|d))|create|edit|glance|recall|stress)
-                    .zinit-"$1" "${@[2-correct,-1]%%(///|//|/)}"; ___retval=$?
+                    # Only create asks for a missing name. The others would take the plugins directory.
+                    if [[ $1 != create && -z $2 ]]; then
+                        +zi-log "{e} Argument needed, try: {cmd}zinit help{rst}"; ___retval=1
+                    else
+                        .zinit-"$1" "${@[2-correct,-1]%%(///|//|/)}"; ___retval=$?
+                    fi
                     ;;
                 (recently)
                     shift

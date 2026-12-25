@@ -445,6 +445,18 @@
   assert "$(strip_ansi "$output")" contains '0.5 sec - u/p'
 }
 
+@test 'commands return the exit code of their action' {
+  command mkdir -p $ZINIT[PLUGINS_DIR]/tst---rc
+  run zinit run tst/rc 'return 3'
+  assert $state equals 3
+  run zinit run tst/nosuch true
+  assert $state equals 1
+  for cmd in compile uncompile delete edit recall module; do
+    run zinit $cmd
+    assert $state equals 1
+  done
+}
+
 @test 'gh-r: selects a release asset for the host' {
   (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
   # pick <system> <machine> <asset>... prints the name of the selected asset

@@ -795,6 +795,9 @@ ZINIT[EXTENDED_GLOB]=""
         builtin print -r "and follow the instructions. Option --clean causes \`make distclean'"
         builtin print -r "to be run. To display the instructions on loading the module, run:"
         builtin print -r "\`zinit module info'."
+    else
+        +zi-log "{e} Unknown module command: {cmd}$1{rst}, try: {cmd}zinit module help{rst}"
+        return 1
     fi
 } # ]]]
 
@@ -1443,7 +1446,7 @@ EOF
     fi
     (( !$# )) && {
         +zi-log "{e} Invalid usage: This command requires at least 1 plugin or snippet argument."
-        return 0
+        return 1
     }
     if (( $#o_yes )) || ( .zinit-prompt "Delete ${(j:, :)@}" ); then
         for i in "${@}"; do
@@ -2002,8 +2005,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     # A package manager installs zinit without .git. Git would then use a repository
     # above BIN_DIR, for example the dotfiles of the user.
     if [[ ! -e $ZINIT[BIN_DIR]/.git ]]; then
-        (( OPTS[opt_-q,--quiet] )) || \
-            +zi-log "{e} {dir}${(D)ZINIT[BIN_DIR]}{rst} is not a git repository. Update zinit with your package manager"
+        +zi-log "{e} {dir}${(D)ZINIT[BIN_DIR]}{rst} is not a git repository. Update zinit with your package manager"
         return 1
     fi
 
