@@ -1079,8 +1079,9 @@ ZINIT[EXTENDED_GLOB]=""
             () {
                 builtin emulate -LR zsh -o extendedglob ${=${options[xtrace]:#off}:+-o xtrace}
                 if { ! zcompile -Uz "$first" }; then
-                    +zi-log "{msg2}Warning:{rst} Compilation failed. Don't worry, the plugin will work also without compilation."
-                    +zi-log "{msg2}Warning:{rst} Consider submitting an error report to Zinit or to the plugin's author."
+                    +zi-log " [{ehi}failed{rst}]"
+                    +zi-log "{w} Compilation failed. Don't worry, the plugin will work also without compilation."
+                    +zi-log "{w} Consider submitting an error report to Zinit or to the plugin's author."
                 else
                     +zi-log " [{happy}OK{rst}]"
                 fi
@@ -1621,7 +1622,7 @@ EOF
 —— times [-s] [-m] [-a] – statistics on plugin load times, sorted in order of loading; -s – use seconds instead of milliseconds, -m – show plugin loading moments, -a – show both load times and loading moments
 —— uncompile ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}            – remove compiled version of plugin (or of all plugins if ——all passed)
 —— unload ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}               – unload plugin loaded with \`zinit load ...', -q – quiet
-—— update [-q] ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}|URL      – Git update plugin or snippet (or all plugins and snippets if ——all passed); besides -q accepts also ——quiet, and also -r/--reset – this option causes to run git reset --hard / svn revert before pulling changes
+—— update [-q] ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}|URL      – Git update plugin or snippet (or all plugins and snippets if ——all passed); besides -q accepts also ——quiet, and also -r/--reset – this option causes to run git reset --hard / svn revert before pulling changes, and to reinstall gh-r releases
 —— version                       – display zinit version
 —— zstatus                       – overall Zinit status
 —— add-fpath|fpath ${ZINIT[col-info]}[-f|--front]${ZINIT[col-rst]} \\
@@ -2929,9 +2930,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     local id_as repo snip uspl user plugin PUDIR="$(mktemp -d)"
 
-    local -A PUAssocArray map
+    local -A PUAssocArray PUIdArray map
     map=( / --  "=" -EQ-  "?" -QM-  "&" -AMP-  : - )
-    local -a files
+    local -a files PUSkipFiles
     integer main_counter counter PUPDATE=1
 
     files=( ${ZINIT[SNIPPETS_DIR]}/**/(._zinit|._zplugin)/mode(ND) )
@@ -2954,43 +2955,20 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
             .zinit-update-or-status-snippet "$st" "$ef_id" &>! $PUFILE &
 
-            PUAssocArray[$!]=$PUFILE
+            PUAssocArray[$!]=$PUFILE PUIdArray[$!]=$ef_id
 
             .zinit-wait-for-update-jobs snippets
         }
     }
 
     counter=0
-    PUAssocArray=()
+    PUAssocArray=() PUIdArray=()
 
     if (( OPTS[opt_-l,--plugins] || !OPTS[opt_-s,--snippets] )) {
-        local -a files2
+        local -a files2 config
         files=( ${ZINIT[PLUGINS_DIR]}/*(ND/) )
-
-        # Pre-process plugins
-        for repo ( $files ) {
-            uspl=${repo:t}
-            # Two special cases
-            [[ $uspl = custom || $uspl = _local---zinit ]] && continue
-
-            # Check if repository has a remote set
-            if [[ -f $repo/.git/config ]] {
-                local -a config
-                config=( ${(f)"$(<$repo/.git/config)"} )
-                if [[ ${#${(M)config[@]:#\[remote[[:blank:]]*\]}} -eq 0 ]] {
-                    continue
-                }
-            }
-
-            .zinit-any-to-user-plugin "$uspl"
-            local user=${reply[-2]} plugin=${reply[-1]}
-
-            # Must be a git repository or a binary release
-            if [[ ! -d $repo/.git && ! -f $repo/._zinit/is_release ]] {
-                continue
-            }
-            files2+=( $repo )
-        }
+        # Two special cases
+        files2=( ${files:#*/(custom|_local---zinit)} )
 
         main_counter=${#files2}
         for repo ( "${files2[@]}" ) {
@@ -3003,15 +2981,35 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             local PUFILEMAIN=${${id_as#/}//(#m)[\/=\?\&:]/${map[$MATCH]}}
             local PUFILE=$PUDIR/${counter}_$PUFILEMAIN.out
 
-            .zinit-any-colorify-as-uspl2 "$uspl"
-            +zi-log "Updating $REPLY{…}" >! $PUFILE
+            config=()
+            [[ -f $repo/.git/config ]] && config=( ${(f)"$(<$repo/.git/config)"} )
+            if [[ -f $repo/.git/config && ${#${(M)config[@]:#\[remote[[:blank:]]*\]}} -eq 0 ]] ||
+                [[ ! -d $repo/.git && ! -f $repo/._zinit/is_release ]]; then
+                # A skipped plugin gets an output file too, so its warning prints in plugin order.
+                if (( !OPTS[opt_-q,--quiet] )) {
+                    {
+                        if [[ -d $repo/.git && $uspl = _local---* ]] {
+                            +zi-log "{m} Skipping local plugin {happy}$id_as{rst}"
+                        } elif [[ -d $repo/.git ]] {
+                            +zi-log "{w} $id_as has no remote, skipping"
+                        } else {
+                            +zi-log "{w} $id_as is not a git repository or a release, skipping"
+                        }
+                    } >! $PUFILE
+                    PUSkipFiles+=( $PUFILE )
+                }
+                .zinit-wait-for-update-jobs plugins
+                continue
+            fi
+
+            +zi-log "{i} Updating {happy}$id_as{rst}" >! $PUFILE
 
             .zinit-any-to-user-plugin "$uspl"
             local user=${reply[-2]} plugin=${reply[-1]}
 
             .zinit-update-or-status update "$user" "$plugin" &>>! $PUFILE &
 
-            PUAssocArray[$!]=$PUFILE
+            PUAssocArray[$!]=$PUFILE PUIdArray[$!]=$id_as
 
             .zinit-wait-for-update-jobs plugins
 
@@ -3057,10 +3055,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     if (( was_snippet )) {
         .zinit-exists-physically "$user" "$plugin" || return $retval
-        .zinit-any-colorify-as-uspl2 "$2" "$3"
         (( !OPTS[opt_-q,--quiet] )) && \
-            +zi-log "{msg2}Updating also \`$REPLY{rst}{msg2}'" \
-                "plugin (already updated a snippet of the same name){…}{rst}"
+            +zi-log "{i} Updating {happy}$id_as{rst} (plugin with the same name as a snippet)"
     } else {
         .zinit-exists-physically-message "$user" "$plugin" || return 1
     }
@@ -3069,6 +3065,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         ( builtin cd -q ${ZINIT[PLUGINS_DIR]}/${user:+${user}---}${plugin//\//---}; command git status; )
         return $retval
     fi
+
+    (( !was_snippet && !OPTS[opt_-q,--quiet] && !PUPDATE )) && \
+        +zi-log "{i} Updating {happy}$id_as{rst}"
 
     command rm -f ${TMPDIR:-${TMPDIR:-/tmp}}/zinit-execs.$$.lst ${TMPDIR:-${TMPDIR:-/tmp}}/zinit.installed_comps.$$.lst \
                     ${TMPDIR:-${TMPDIR:-/tmp}}/zinit.skipped_comps.$$.lst ${TMPDIR:-${TMPDIR:-/tmp}}/zinit.compiled.$$.lst
@@ -3082,6 +3081,13 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     .zinit-compute-ice "$user${${user:#(%|/)*}:+/}$plugin" "pack$nf" \
         ice local_dir filename is_snippet || return 1
+
+    # These ices have post-update hooks, which -u and run-atpull run without new commits.
+    integer has_hook_ices
+    [[ -n ${(v)ice[(I)(mv|cp|atpull|ps-on-update|cargo)]} || $+ice[sbin]$+ice[make]$+ice[extract]$+ice[configure]$+ice[reset] -ne 0 ]] && \
+        has_hook_ices=1
+    # A commit hash in the ver ice pins the plugin. git pull cannot fetch a hash, so check it out.
+    local pin=${(M)ice[ver]:#[[:xdigit:]](#c7,40)}
 
     .zinit-any-to-user-plugin ${ice[teleid]:-$id_as}
     user=${reply[1]} plugin=${reply[2]}
@@ -3107,9 +3113,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         config=( ${(f)"$(<$local_dir/.git/config)"} )
         if [[ ${#${(M)config[@]:#\[remote[[:blank:]]*\]}} -eq 0 ]]; then
             (( !OPTS[opt_-q,--quiet] )) && {
-                .zinit-any-colorify-as-uspl2 "$id_as"
-                [[ $id_as = _local/* ]] && builtin print -r -- "Skipping local plugin $REPLY" || \
-                    builtin print -r -- "$REPLY doesn't have a remote set, will not fetch"
+                [[ $id_as = _local/* ]] && +zi-log "{m} Skipping local plugin {happy}$id_as{rst}" || \
+                    +zi-log "{w} $id_as has no remote, skipping"
             }
             return 1
         fi
@@ -3155,19 +3160,20 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                     break
                 }
             }
+            # --reset reinstalls a release, also when it is up to date.
+            (( OPTS[opt_-r,--reset] )) && ZINIT[annex-multi-flag:pull-active]=2
             if (( ZINIT[annex-multi-flag:pull-active] <= 1 && !OPTS[opt_-q,--quiet] )) {
-                +zi-log "{info}[{pre}${ice[from]}{info}]{rst} latest version ({version}${version}{rst}) already installed"
+                builtin print -r -- "  already up to date${version:+ ($version)}"
             }
         }
 
         if (( 1 )) {
             if (( ZINIT[annex-multi-flag:pull-active] >= 1 )) {
-                if (( OPTS[opt_-q,--quiet] && !PUPDATE )) {
-                    .zinit-any-colorify-as-uspl2 "$id_as"
+                if (( OPTS[opt_-q,--quiet] && !PUPDATE && ( ZINIT[annex-multi-flag:pull-active] >= 2 || has_hook_ices ) )) {
                     (( ZINIT[first-plugin-mark] )) && {
                         ZINIT[first-plugin-mark]=0
                     } || builtin print
-                    builtin print "\rUpdating $REPLY"
+                    +zi-log $'\r'"{i} Updating {happy}$id_as{rst}"
                 }
 
                 ICE=( "${(kv)ice[@]}" )
@@ -3185,55 +3191,58 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                     [[ "$hook_rc" -ne 0 ]] && {
                         # note: this will effectively return the last != 0 rc
                         retval="$hook_rc"
-                        builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
+                        +zi-log "{w} {obj}${arr[5]}{rst} hook returned {obj}$hook_rc"
                     }
                 done
 
                 if (( ZINIT[annex-multi-flag:pull-active] >= 2 )) {
                     if ! .zinit-setup-plugin-dir "$user" "$plugin" "$id_as" release -u $version; then
                         ZINIT[annex-multi-flag:pull-active]=0
+                        retval=1
                     fi
-                    if (( OPTS[opt_-q,--quiet] != 1 )) {
-                        builtin print
-                    }
                 }
                 ICE=()
             }
         }
 
-        if [[ -d $local_dir/.git ]] && ( builtin cd -q $local_dir ; command git show-ref --verify --quiet refs/heads/main ); then
-            local main_branch=main
-        else
-            local main_branch=master
+        local main_branch
+        if [[ -d $local_dir/.git ]]; then
+            main_branch=$(builtin cd -q $local_dir && command git symbolic-ref --short -q HEAD) || {
+                main_branch=$(builtin cd -q $local_dir && command git symbolic-ref --short -q refs/remotes/origin/HEAD)
+                main_branch=${main_branch#origin/}
+            }
         fi
+        main_branch=${main_branch:-master}
 
         if (( ! is_release )) {
             ( builtin cd -q "$local_dir" || return 1
               integer had_output=0
               local IFS=$'\n'
-              command git fetch --quiet && \
-                command git --no-pager log --color --date=short --pretty=format:'%Cgreen%cd %h %Creset%s%n' ..FETCH_HEAD | \
+              # zsh backgrounds only the last pipeline of `a && b | c &`, so $! is stale after a failed fetch.
+              if command git fetch --quiet; then
+                command git --no-pager log --color --date=short --pretty=format:'%Cgreen%cd %h %Creset%s%n' ..${pin:-FETCH_HEAD} | \
                 while read line; do
                   [[ -n ${line%%[[:space:]]##} ]] && {
                       [[ $had_output -eq 0 ]] && {
                           had_output=1
                           if (( OPTS[opt_-q,--quiet] && !PUPDATE )) {
-                              .zinit-any-colorify-as-uspl2 "$id_as"
                               (( ZINIT[first-plugin-mark] )) && {
                                   ZINIT[first-plugin-mark]=0
                               } || builtin print
-                              builtin print "Updating $REPLY"
+                              +zi-log "{i} Updating {happy}$id_as{rst}"
                           }
+                          builtin print -r -- "  $(command git rev-parse --short HEAD) -> $(command git rev-parse --short ${pin:-FETCH_HEAD})"
                       }
                       builtin print $line
                   }
                 done | \
                 command tee .zinit_lastupd | \
                 .zinit-pager &
-
-              integer pager_pid=$!
-              { sleep 20 && kill -9 $pager_pid 2>/dev/null 1>&2; } &!
-              { wait $pager_pid; } > /dev/null 2>&1
+                integer pager_pid=$!
+                # Redirect the whole watchdog: an open stdout makes a captured update wait for the sleep.
+                { sleep 20 && kill -9 $pager_pid; } >/dev/null 2>&1 &!
+                { wait $pager_pid; } > /dev/null 2>&1
+              fi
 
               local -a log
               { log=( ${(@f)"$(<$local_dir/.zinit_lastupd)"} ); } 2>/dev/null
@@ -3246,12 +3255,11 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                       ZINIT[annex-multi-flag:pull-active]=1
 
                       # Handle the snippet/plugin boundary in the messages
-                      if (( OPTS[opt_-q,--quiet] && !PUPDATE )) {
-                          .zinit-any-colorify-as-uspl2 "$id_as"
+                      if (( OPTS[opt_-q,--quiet] && !PUPDATE && has_hook_ices )) {
                           (( ZINIT[first-plugin-mark] )) && {
                               ZINIT[first-plugin-mark]=0
                           } || builtin print
-                          builtin print "\rUpdating $REPLY"
+                          +zi-log $'\r'"{i} Updating {happy}$id_as{rst}"
                       }
                   } else {
                       ZINIT[annex-multi-flag:pull-active]=0
@@ -3274,11 +3282,11 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                       [[ "$hook_rc" -ne 0 ]] && {
                           # note: this will effectively return the last != 0 rc
                           retval="$hook_rc"
-                          builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
+                          +zi-log "{w} {obj}${arr[5]}{rst} hook returned {obj}$hook_rc"
                       }
                   done
                   ICE=()
-                  (( ZINIT[annex-multi-flag:pull-active] >= 2 )) && command git pull --no-stat ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://)'
+                  (( ZINIT[annex-multi-flag:pull-active] >= 2 )) && [[ -z $pin ]] && command git pull --no-stat ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://|^Updating [0-9a-f]+\.\.[0-9a-f]+$|^Fast-forward$)'
               }
               return ${ZINIT[annex-multi-flag:pull-active]}
             )
@@ -3286,21 +3294,32 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         }
 
         if [[ -d $local_dir/.git ]]; then
-            (
+            if [[ -n $pin ]] && (( ZINIT[annex-multi-flag:pull-active] >= 2 )); then
+                command git -C "$local_dir" checkout --quiet "$pin" || {
+                    ZINIT[annex-multi-flag:pull-active]=0
+                    retval=1
+                }
+            elif [[ -n $pin ]] || (
                 builtin cd -q "$local_dir" # || return 1 - don't return, maybe it's some hook's logic
                 if (( OPTS[opt_-q,--quiet] )) {
                     command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} &> /dev/null
                 } else {
-                    command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://)'
+                    command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://|^Updating [0-9a-f]+\.\.[0-9a-f]+$|^Fast-forward$)'
+                    return $pipestatus[1]
                 }
-            )
+            ); then
+                (( ZINIT[annex-multi-flag:pull-active] <= 1 && !OPTS[opt_-q,--quiet] )) && \
+                    builtin print -r -- "  already up to date"
+            else
+                retval=$?
+            fi
         fi
-        if [[ -n ${(v)ice[(I)(mv|cp|atpull|ps-on-update|cargo)]} || $+ice[sbin]$+ice[make]$+ice[extract]$+ice[configure] -ne 0 ]] {
+        if (( has_hook_ices )) {
             if (( !OPTS[opt_-q,--quiet] && ZINIT[annex-multi-flag:pull-active] == 1 )) {
                 if (( ${+ice[run-atpull]} )); then
-                    +zi-log "{info}[{pre}update{info}]{rst} No new commits found, but running post-update hooks as requested by the {ice}run-atpull{apo}{rst} ice."
+                    +zi-log "{m} Running post-update hooks (run-atpull ice)"
                 else
-                    +zi-log "{info}[{pre}update{info}]{rst} No new commits found, but running post-update hooks as requested by the {opt}-u{rst}/{opt}--urge{rst} option."
+                    +zi-log "{m} Running post-update hooks (-u/--urge)"
                 fi
             }
         }
@@ -3322,7 +3341,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 [[ "$hook_rc" -ne 0 ]] && {
                     # note: this will effectively return the last != 0 rc
                     retval="$hook_rc"
-                    builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
+                    +zi-log "{w} {obj}${arr[5]}{rst} hook returned {obj}$hook_rc"
                 }
             done
 
@@ -3340,7 +3359,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 [[ "$hook_rc" -ne 0 ]] && {
                     # note: this will effectively return the last != 0 rc
                     retval="$hook_rc"
-                    builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
+                    +zi-log "{w} {obj}${arr[5]}{rst} hook returned {obj}$hook_rc"
                 }
             done
             ICE=()
@@ -3365,7 +3384,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         [[ "$hook_rc" -ne 0 ]] && {
             # note: this will effectively return the last != 0 rc
             retval="$hook_rc"
-            builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
+            +zi-log "{w} {obj}${arr[5]}{rst} hook returned {obj}$hook_rc"
         }
     done
     ICE=()
@@ -3409,9 +3428,6 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     .zinit-self-update
     OPTS[opt_-q,--quiet]=$_saved_quiet
 
-    [[ $2 = restart ]] && \
-        +zi-log "{msg2}Restarting the update with the new codebase loaded.{rst}"$'\n'
-
     local file
     integer sum el update_rc
     for file ( "" -side -install -autoload ) {
@@ -3422,8 +3438,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     if [[ $2 != restart ]] && (( ZINIT[mtime] + ZINIT[mtime-side] +
         ZINIT[mtime-install] + ZINIT[mtime-autoload] != sum
     )) {
-        +zi-log "{msg2}Detected Zinit update in another session -" \
-            "{pre}reloading Zinit{msg2}{…}{rst}"
+        +zi-log "{m} Reloading Zinit: its files changed in another session"
         source $ZINIT[BIN_DIR]/zinit.zsh
         source $ZINIT[BIN_DIR]/zinit-side.zsh
         source $ZINIT[BIN_DIR]/zinit-install.zsh
@@ -3431,26 +3446,27 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         for file ( "" -side -install -autoload ) {
             .zinit-get-mtime-into "${ZINIT[BIN_DIR]}/zinit$file.zsh" "ZINIT[mtime$file]"
         }
-        +zi-log "%B{pname}Done.{rst}"$'\n'
         .zinit-update-or-status-all "$1" restart
         return $?
     }
 
-    integer retval
+    integer retval n_updated n_uptodate
+    local -a failed_ids
     # .zinit-install-completions reads this flag and skips its own compinit.
     # This function runs compinit one time, after the last object.
     local -i ___zinit_defer_compinit=1
 
     if (( OPTS[opt_-p,--parallel] )) && [[ $1 = update ]] {
         (( !OPTS[opt_-q,--quiet] )) && \
-            +zi-log '{info2}Parallel Update Starts Now{…}{rst}'
+            +zi-log "{m} Updating all plugins in parallel, ${OPTS[value]} at a time"
+        # .zinit-wait-for-update-jobs counts the plugin jobs into these.
+        integer n_total
         .zinit-update-all-parallel
-        retval=$?
         .zinit-compinit 1 1 &>/dev/null
         rehash
-        if (( !OPTS[opt_-q,--quiet] )) {
-            +zi-log "{msg2}The update took {obj}${SECONDS}{msg2} seconds{rst}"
-        }
+        n_uptodate=$(( n_total - n_updated - $#failed_ids ))
+        (( $#failed_ids )) && retval=1
+        .zinit-update-summary
         return $retval
     }
 
@@ -3465,7 +3481,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         snipps=( ${ZINIT[SNIPPETS_DIR]}/**/(._zinit|._zplugin)(ND) )
 
         [[ $st != status && ${OPTS[opt_-q,--quiet]} != 1 && -n $snipps ]] && \
-            +zi-log "{info}Note:{rst} updating also unloaded snippets"
+            +zi-log "{m} Updating all snippets, including unloaded ones"
 
         for snip ( ${ZINIT[SNIPPETS_DIR]}/**/(._zinit|._zplugin)/mode(D) ) {
             [[ ! -f ${snip:h}/url ]] && continue
@@ -3490,13 +3506,14 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             +zi-log "{info}Note:{rst} status done also for unloaded plugins"
     else
         (( !OPTS[opt_-q,--quiet] )) && \
-            +zi-log "{info}Note:{rst} updating also unloaded plugins"
+            +zi-log "{m} Updating all plugins, including unloaded ones"
     fi
 
     ZINIT[first-plugin-mark]=init
 
     for repo in ${ZINIT[PLUGINS_DIR]}/*; do
         pd=${repo:t}
+        id_as=${pd//---//}
 
         # Two special cases
         [[ $pd = custom || $pd = _local---zinit ]] && continue
@@ -3510,8 +3527,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             if [[ ${#${(M)config[@]:#\[remote[[:blank:]]*\]}} -eq 0 ]]; then
                 if (( !OPTS[opt_-q,--quiet] )) {
                     [[ $pd = _local---* ]] && \
-                        builtin print -- "\nSkipping local plugin $REPLY" || \
-                        builtin print "\n$REPLY doesn't have a remote set, will not fetch"
+                        +zi-log "{m} Skipping local plugin {happy}$id_as{rst}" || \
+                        +zi-log "{w} $id_as has no remote, skipping"
                 }
                 continue
             fi
@@ -3523,7 +3540,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
         # Must be a git repository or a binary release
         if [[ ! -d $repo/.git && ! -f $repo/._zinit/is_release ]]; then
             (( !OPTS[opt_-q,--quiet] )) && \
-                builtin print "$REPLY: not a git repository"
+                +zi-log "{w} $id_as is not a git repository or a release, skipping"
             continue
         fi
 
@@ -3531,22 +3548,38 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             builtin print "\nStatus for plugin $REPLY"
             ( builtin cd -q "$repo"; command git status )
         else
-            (( !OPTS[opt_-q,--quiet] )) && builtin print "Updating $REPLY" || builtin print -n .
+            (( OPTS[opt_-q,--quiet] )) && builtin print -n .
             .zinit-update-or-status update "$user" "$plugin"
             update_rc=$?
-            [[ $update_rc -ne 0 ]] && {
-                +zi-log "🚧{warn}Warning: {pid}${user}/${plugin} {warn}update returned {obj}$update_rc"
-                retval=$?
+            if (( update_rc )) {
+                retval=$update_rc
+                failed_ids+=( $id_as )
+            } elif (( ZINIT[annex-multi-flag:pull-active] >= 2 )) {
+                n_updated+=1
+            } else {
+                n_uptodate+=1
             }
         fi
     done
 
     .zinit-compinit 1 1 &>/dev/null
-    if (( !OPTS[opt_-q,--quiet] )) {
-        +zi-log "{msg2}The update took {obj}${SECONDS}{msg2} seconds{rst}"
-    }
+    [[ $st = update ]] && .zinit-update-summary
 
     return "$retval"
+} # ]]]
+# FUNCTION: .zinit-update-summary [[[
+# Prints the summary line of `zinit update --all`.
+# Reads n_updated, n_uptodate, failed_ids and SECONDS from the caller.
+.zinit-update-summary() {
+    (( !OPTS[opt_-q,--quiet] || $#failed_ids )) || return 0
+    local -a parts
+    (( n_updated )) && parts+=( "$n_updated updated" )
+    (( n_uptodate )) && parts+=( "$n_uptodate up to date" )
+    (( $#failed_ids )) && parts+=( "$#failed_ids failed (${(j:, :)failed_ids})" )
+    integer total=$(( n_updated + n_uptodate + $#failed_ids ))
+    (( OPTS[opt_-q,--quiet] )) && builtin print
+    +zi-log "{m} Summary"
+    builtin print -r -- "$total plugin${${total:#1}:+s} in ${SECONDS}s${parts:+: ${(j:, :)parts}}"
 } # ]]]
 # FUNCTION: .zinit-update-or-status-snippet [[[
 #
@@ -3594,21 +3627,30 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 .zinit-wait-for-update-jobs() {
     local tpe=$1
     if (( counter > OPTS[value] || main_counter == 0 )) {
-        wait ${(k)PUAssocArray}
-        local ind_file
-        for ind_file ( ${^${(von)PUAssocArray}}.ind(DN.) ) {
-            command cat ${ind_file:r}
-            (( !OPTS[opt_-d,--debug] && !ZINIT[DEBUG_MODE] )) && \
-                command rm -f $ind_file
+        local pid file
+        local -a outs
+        local -A rcs ids
+        # A multi-pid wait stops at the first job that exits non-zero.
+        for pid ( ${(k)PUAssocArray} ) {
+            wait $pid
+            rcs[$PUAssocArray[$pid]]=$? ids[$PUAssocArray[$pid]]=$PUIdArray[$pid]
+        }
+        # Job files and skip-warning files, in plugin order.
+        outs=( ${(v)PUAssocArray} $PUSkipFiles )
+        # A job writes <file>.ind when it updated. Under -q, show only those and failed jobs.
+        for file ( ${(on)outs} ) {
+            [[ -f $file.ind ]] || (( ${rcs[$file]:-0} || !OPTS[opt_-q,--quiet] )) && command cat $file
+            (( ${rcs[$file]:-0} )) && retval=1
+            if [[ $tpe = plugins && -n ${ids[$file]} ]] {
+                n_total+=1
+                (( ${rcs[$file]} )) && failed_ids+=( $ids[$file] )
+                [[ -f $file.ind ]] && (( !${rcs[$file]} && $(<$file.ind) >= 2 )) && n_updated+=1
+            }
         }
         (( !OPTS[opt_-d,--debug] && !ZINIT[DEBUG_MODE] )) && \
-            command rm -f ${(v)PUAssocArray}
+            command rm -f $outs ${^${(v)PUAssocArray}}.ind(N)
         counter=0
-        PUAssocArray=()
-    } elif (( counter == 1 && !OPTS[opt_-q,--quiet] )) {
-        +zi-log "{obj}Spawning the next{num}" \
-            "${OPTS[value]}{obj} concurrent update jobs" \
-            "({msg2}${tpe}{obj}){…}{rst}"
+        PUAssocArray=() PUIdArray=() PUSkipFiles=()
     }
 } # ]]]
 

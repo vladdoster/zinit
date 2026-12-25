@@ -266,8 +266,8 @@ if [[ -z $SOURCED && ( ${+terminfo} -eq 1 && -n ${terminfo[colors]} ) || ( ${+te
 
     col-dbg $'\e[2m\e[38;47;107m'"[debug]"$'\e[0m'
     col-e $'\e[1m\e[38;5;204m'"Error"$'\e[0m'":"
-    col-i $'\e[1m\e[38;5;82m'"==>"$'\e[0m'
-    col-m $'\e[38;5;4m'"==>"$'\e[0m'
+    col-i $'\e[1m\e[38;5;82m'"==>"$'\e[0m\e[1m'
+    col-m $'\e[1m\e[38;5;4m'"==>"$'\e[0m\e[1m'
     col-w $'\e[1m\e[38;5;214m'"Warning"$'\e[0m'":"
 
     col--…   "${${${(M)LANG:#*UTF-8*}:+⋯⋯}:-···}"    col-lr "${${${(M)LANG:#*UTF-8*}:+↔}:-"«-»"}"
@@ -1693,6 +1693,11 @@ builtin setopt noaliases
     if [[ -n ${ICE[teleid]} ]] {
         .zinit-any-to-user-plugin "${ICE[teleid]}"
         ___user="${reply[-2]}" ___plugin="${reply[-1]}"
+    } elif [[ -z $___user && -f $___pdir_path/._zinit/teleid ]] {
+        # A load by bare name (`zinit load delta`) keeps the owner recorded at install.
+        ICE[teleid]="$(<$___pdir_path/._zinit/teleid)"
+        .zinit-any-to-user-plugin "${ICE[teleid]}"
+        ___user="${reply[-2]}" ___plugin="${reply[-1]}"
     } else {
         ICE[teleid]="$___user${${___user:#%}:+/}$___plugin"
     }
@@ -3076,9 +3081,9 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     shift
                     .zinit-parse-opts update "$@"
                     builtin set -- "${reply[@]}"
-                    if [[ ${OPTS[opt_-a,--all]} -eq 1 || ${OPTS[opt_-p,--parallel]} -eq 1 || ${OPTS[opt_-s,--snippets]} -eq 1 || ${OPTS[opt_-l,--plugins]} -eq 1 || -z $1$2${ICE[teleid]}${ICE[id-as]} ]]; then
-                        [[ -z $1$2 && $(( OPTS[opt_-a,--all] + OPTS[opt_-p,--parallel] + OPTS[opt_-s,--snippets] + OPTS[opt_-l,--plugins] )) -eq 0 ]] && { builtin print -r -- "Assuming --all is passed"; }
-                        (( OPTS[opt_-p,--parallel] )) && OPTS[value]=${1:-15}
+                    # --parallel takes an optional job count. Any other argument names a plugin.
+                    if [[ ${OPTS[opt_-a,--all]} -eq 1 || ( ${OPTS[opt_-p,--parallel]} -eq 1 && $1 = (|<->) ) || ${OPTS[opt_-s,--snippets]} -eq 1 || ${OPTS[opt_-l,--plugins]} -eq 1 || -z $1$2${ICE[teleid]}${ICE[id-as]} ]]; then
+                        (( OPTS[opt_-p,--parallel] )) && OPTS[value]=${${(M)1:#<->}:-15}
                         .zinit-update-or-status-all update; ___retval=$?
                     else
                         local ___key ___id="${1%%(///|//|/)}${2:+/}${2%%(///|//|/)}"
