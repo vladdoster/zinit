@@ -292,6 +292,16 @@
   assert "$output" contains 'annex hook ran'
 }
 
+@test 'update: warns about saved ices whose annex is not loaded' {
+  upd_fixture tst---updices updices
+  command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit
+  print x > $ZINIT[PLUGINS_DIR]/tst---updices/._zinit/no-such-annex-ice
+  print 1 > $ZINIT[PLUGINS_DIR]/tst---updices/._zinit/depth
+  run zinit update tst/updices
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'load their annex first: no-such-annex-ice'
+}
+
 @test 'update --all: up-to-date plugin prints "already up to date" after its header' {
   upd_fixture tst---updsame updsame
   run zinit update --all
