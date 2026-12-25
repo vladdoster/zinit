@@ -7,6 +7,10 @@
 # License: MIT License
 #
 
+# Aliases of the user, e.g. cd=z or a global EOF, must not expand in this file.
+ZINIT[aliases-autoload]=${options[aliases]}
+builtin setopt noaliases
+
 builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || { builtin print -P "${ZINIT[col-error]}ERROR:%f%b Couldn't find ${ZINIT[col-obj]}zinit-side.zsh%f%b."; return 1; }
 
 ZINIT[EXTENDED_GLOB]=""
@@ -3689,5 +3693,7 @@ zi::version() {
 	+zi-log "zinit{cmd} $(command git --git-dir=$(realpath ${ZINIT[BIN_DIR]}/.git) describe --tags) {rst}(${OSTYPE}_${CPUTYPE})"
 	return $?
 } # ]]]
+
+[[ $ZINIT[aliases-autoload] != on ]] || builtin setopt aliases
 
 # vim: set fenc=utf8 ffs=unix foldmarker=[[[,]]] foldmethod=marker ft=zsh list et sts=4 sw=4 ts=4 tw=100:

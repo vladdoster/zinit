@@ -1,6 +1,10 @@
 # -*- mode: sh; sh-indentation: 4; indent-tabs-mode: nil; sh-basic-offset: 4; -*-
 # Copyright (c) 2016-2020 Sebastian Gniazdowski and contributors.
 
+# Aliases of the user, e.g. cd=z or a global EOF, must not expand in this file.
+ZINIT[aliases-additional]=${options[aliases]}
+builtin setopt noaliases
+
 # FUNCTION: :zinit-tmp-subst-source [[[
 :zinit-tmp-subst-source() {
     local -a ___substs ___ab
@@ -217,5 +221,7 @@ function $f {
         .zinit-debug-${cmd} "${(@)@:2}"
     fi
 } # ]]]
+
+[[ $ZINIT[aliases-additional] != on ]] || builtin setopt aliases
 
 # vim: ft=zsh sw=4 ts=4 et foldmarker=[[[,]]] foldmethod=marker

@@ -2,6 +2,10 @@
 # -*-
 # Copyright (c) 2016-2020 Sebastian Gniazdowski and contributors.
 
+# Aliases of the user, e.g. cd=z or a global EOF, must not expand in this file.
+ZINIT[aliases-install]=${options[aliases]}
+builtin setopt noaliases
+
 builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     builtin print -P "${ZINIT[col-error]}ERROR:%f%b Couldn't find ${ZINIT[col-obj]}zinit-side.zsh%f%b."
     return 1
@@ -2559,5 +2563,7 @@ __zinit-cmake-base-hook () {
         )
     }
 } # ]]]
+
+[[ $ZINIT[aliases-install] != on ]] || builtin setopt aliases
 
 # vim: ft=zsh sw=2 ts=2 et foldmarker=[[[,]]] foldmethod=marker
