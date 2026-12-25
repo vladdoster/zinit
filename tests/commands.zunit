@@ -36,6 +36,14 @@
     $g -C "$work" commit --quiet -am 'feat: second commit'
     $g -C "$work" push --quiet "$zi_test_dir/remotes/$name.git" develop
   }
+  # A local plugin for the command tests: a key binding, a completion and a subdirectory.
+  cmd_fixture() {
+    local dir="$ZINIT[PLUGINS_DIR]/tst---$1"
+    # zinit knows an object by its ._zinit directory.
+    command mkdir -p $dir/sub $dir/._zinit
+    builtin print -r -- "bindkey '^X$1[1]' beep" >| $dir/$1.plugin.zsh
+    builtin print -r -- "#compdef $1-cmd" >| $dir/_$1-cmd
+  }
   strip_ansi() { builtin print -r -- "$1" | perl -pe 's/\x1b?\[[0-9;]*[mGK]//g; s/\r//g' }
 }
 
@@ -918,4 +926,400 @@
   for word in list-plugins list-snippets dtrace dstart; do
     assert "$readme" does_not_contain "$word"
   done
+}
+
+@test 'add-fpath, fpath: append the plugin directory, -f and --front put it first' {
+  cmd_fixture fp
+  show_fpath() {
+    zinit add-fpath tst/fp; print -r -- "last=$fpath[-1]"
+    zinit fpath -f tst/fp sub; print -r -- "first=$fpath[1]"
+    zinit fpath --front tst/fp; print -r -- "front=$fpath[1]"
+  }
+  run show_fpath
+  assert "$output" contains "last=$ZINIT[PLUGINS_DIR]/tst---fp"
+  assert "$output" contains "first=$ZINIT[PLUGINS_DIR]/tst---fp/sub"
+  assert "$output" contains "front=$ZINIT[PLUGINS_DIR]/tst---fp"
+}
+
+@test 'bindkeys: lists the keys that a loaded plugin bound' {
+  cmd_fixture bk
+  list_keys() { zinit load tst/bk; zinit bindkeys }
+  run list_keys
+  assert $state equals 0
+  assert "$output" contains 'beep'
+}
+
+@test 'cd: enters the plugin directory, fails for an unknown plugin' {
+  cmd_fixture cdp
+  enter() { zinit cd tst/cdp && print -r -- "$PWD" }
+  run enter
+  assert "$output" contains 'tst---cdp'
+  run zinit cd tst/nosuch
+  assert $state equals 1
+}
+
+@test 'cdlist, cdreplay, cdclear: show, apply and clear the recorded compdefs' {
+  replay() {
+    autoload -Uz compinit; compinit -C -d $zi_test_dir/zcd-cov
+    zicompdef _gnu_generic cov-replay; zinit cdlist
+    zinit cdreplay; print -r -- "comp=$_comps[cov-replay]"
+    zinit cdreplay -q; zinit cdclear -q; print -r -- "left=$#ZINIT_COMPDEF_REPLAY"
+  }
+  run replay
+  assert "$output" contains 'compdef _gnu_generic cov-replay'
+  assert "$output" contains 'comp=_gnu_generic'
+  assert "$output" contains 'left=0'
+  run zinit cdclear
+  assert "$output" contains 'Compdef-replay cleared'
+}
+
+@test 'cenable, cdisable: turn a completion on and off' {
+  cmd_fixture cen
+  local c="$ZINIT[COMPLETIONS_DIR]"
+  run zinit creinstall -Q tst/cen
+  run zinit cdisable cen-cmd
+  assert $c/cen-cmd is_link
+  run zinit cenable cen-cmd
+  assert $state equals 0
+  assert $c/_cen-cmd is_link
+  run zinit cenable nosuch-cmd
+  assert $state equals 1
+  run zinit cdisable
+  assert $state equals 1
+}
+
+@test 'completions, csearch: list the completions and their plugins' {
+  cmd_fixture cls
+  run zinit creinstall -Q tst/cls
+  run zinit completions
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'cls-cmd'
+  run zinit csearch
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains '_cls-cmd'
+}
+
+@test 'cuninstall, cclear: remove the completions of a plugin, and stray links' {
+  cmd_fixture cun
+  local c="$ZINIT[COMPLETIONS_DIR]"
+  run zinit creinstall -Q tst/cun
+  assert $c/_cun-cmd is_link
+  run zinit cuninstall tst/cun
+  assert $state equals 0
+  assert "$(builtin print -r -- $c/_cun-cmd(N))" is_empty
+  command ln -s $zi_test_dir/nowhere $c/_cun-stray
+  run zinit cclear
+  assert $state equals 0
+  assert "$(builtin print -r -- $c/_cun-stray(N))" is_empty
+}
+
+@test 'compinit: forgets the installed completions and runs compinit' {
+  run zinit compinit
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'compinit'
+}
+
+@test 'changes: shows the git log of a plugin' {
+  upd_fixture tst---chg chg
+  show_changes() { local -x GIT_PAGER=cat PAGER=cat; zinit changes tst/chg }
+  run show_changes
+  assert $state equals 0
+  assert "$output" contains 'first commit'
+}
+
+@test 'status: shows the git status of one plugin' {
+  upd_fixture tst---sts sts
+  run zinit status tst/sts
+  assert $state equals 0
+  assert "$output" contains 'On branch develop'
+}
+
+@test 'glance: prints the source of a plugin' {
+  upd_fixture tst---gla gla
+  command mkdir -p $ZINIT[PLUGINS_DIR]/tst---gla/._zinit
+  show_source() { local -x PAGER=cat; zinit glance tst/gla }
+  run show_source
+  assert $state equals 0
+  assert "$output" contains 'one'
+}
+
+@test 'recently: lists a plugin with a new commit' {
+  upd_fixture tst---rec rec
+  run zinit recently '1 week'
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'tst/rec'
+}
+
+@test 'create: makes a local plugin with a plugin file' {
+  run zinit create _local/covnew
+  assert "$ZINIT[PLUGINS_DIR]/_local---covnew/covnew.plugin.zsh" is_file
+  assert "$ZINIT[PLUGINS_DIR]/_local---covnew/.git" is_dir
+}
+
+@test 'edit: passes the plugin directory to $EDITOR' {
+  cmd_fixture edt
+  edit_plugin() { local -x EDITOR=echo; zinit edit tst/edt }
+  run edit_plugin
+  assert $state equals 0
+  assert "$output" contains 'tst---edt'
+}
+
+@test 'env-whitelist: -v reports the patterns, no pattern clears the list' {
+  whitelist() {
+    zinit env-whitelist -v 'COV_*'; print -r -- "list=[$ZINIT[ENV-WHITELIST]]"
+    zinit env-whitelist --verbose; print -r -- "list=[$ZINIT[ENV-WHITELIST]]"
+  }
+  run whitelist
+  assert "$output" contains 'Extended the parameter whitelist'
+  assert "$output" contains "list=['COV_*' ]"
+  assert "$output" contains 'Cleared the parameter whitelist'
+  assert "$output" contains 'list=[]'
+}
+
+@test 'man: shows the manpage of zinit' {
+  show_man() { local -x MANPAGER=cat PAGER=cat; zinit man }
+  run show_man
+  assert $state equals 0
+  assert "$output" contains 'zinit'
+}
+
+@test 'module: help and info print the usage and the lines for .zshrc' {
+  run zinit module help
+  assert $state equals 0
+  assert "$output" contains 'zinit module build [--clean]'
+  run zinit module info
+  assert "$output" contains 'zmodload zdharma_continuum/zinit'
+  run zinit module info --link
+  assert "$output" contains 'zinit-module/issues'
+}
+
+@test 'module build: runs configure and make, --clean runs make distclean' {
+  local m="$ZINIT[MODULE_DIR]"
+  local -a g=( command git -c user.name=zunit -c user.email=zunit@localhost )
+  command mkdir -p $m
+  $g init --quiet $m
+  print -r -- $'#!/bin/sh\nexit 0' >| $m/configure; command chmod +x $m/configure
+  print -r -- $'all:\n\t@echo made-all\nclean:\n\t@echo made-clean\ndistclean:\n\t@echo made-distclean' >| $m/Makefile
+  $g -C $m add . && $g -C $m commit --quiet -m 'fixture'
+  run zinit module build
+  assert "$output" contains 'made-clean'
+  assert "$output" contains 'made-all'
+  assert "$output" contains 'Module has been built correctly'
+  run zinit module build --clean
+  assert "$output" contains 'made-distclean'
+}
+
+@test 'recall: puts the saved ices on the editing buffer' {
+  cmd_fixture rcl
+  command mkdir -p $ZINIT[PLUGINS_DIR]/tst---rcl/._zinit
+  print -r -- 'print cov-recall' >| $ZINIT[PLUGINS_DIR]/tst---rcl/._zinit/atload
+  print -n >| $ZINIT[PLUGINS_DIR]/tst---rcl/._zinit/lucid
+  recalled() { zinit recall tst/rcl; local line; read -z line; print -r -- "$line" }
+  run recalled
+  assert "$output" contains 'zinit ice'
+  assert "$output" contains 'cov-recall'
+  assert "$output" contains 'lucid'
+}
+
+@test 'report: shows what a loaded plugin did, --all shows each plugin' {
+  cmd_fixture rpt
+  reports() { zinit load tst/rpt; zinit report tst/rpt; print -- '--all--'; zinit report --all }
+  run reports
+  local clean=$(strip_ansi "$output")
+  assert "${clean%%--all--*}" contains 'Report for tst/rpt'
+  assert "${clean%%--all--*}" contains 'Bindkey'
+  assert "${clean##*--all--}" contains 'Report for tst/rpt'
+  run zinit report tst/nosuch
+  assert $state equals 1
+}
+
+@test 'version: prints the version of zinit' {
+  run zinit version
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'zinit'
+}
+
+@test 'zstatus: prints the directories of zinit' {
+  run zinit zstatus
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains "$ZINIT[PLUGINS_DIR]"
+}
+
+@test 'times: -m, -s and -a in both forms' {
+  ZINIT+=( TIME_1_u---p 0.5 AT_TIME_1_u---p 1200 START_TIME 1000 )
+  local flag
+  for flag in -m --moments; do
+    run zinit times $flag
+    assert "$(strip_ansi "$output")" contains 'loading moments'
+  done
+  run zinit times -s
+  assert "$(strip_ansi "$output")" contains '0.5 sec - u/p'
+  run zinit times -a
+  assert "$(strip_ansi "$output")" contains '200000 ms   500 ms - u/p'
+}
+
+@test 'help options: -h and --help show the options of a command and exit 1' {
+  local cmd flag
+  for cmd in cdclear cdreplay env-whitelist light load snippet times unload update; do
+    for flag in -h --help; do
+      run zinit $cmd $flag
+      assert $state equals 1
+      assert "$(strip_ansi "$output")" contains 'HELP FOR'
+    done
+  done
+}
+
+@test 'light -b: records the key bindings of the plugin' {
+  cmd_fixture lb
+  light_b() { zinit light -b tst/lb; print -r -- "$ZINIT[BINDKEYS__tst/lb]" }
+  run light_b
+  assert $state equals 0
+  assert "$output" contains 'beep'
+}
+
+@test 'unload: removes the key binding of the plugin, -q prints nothing' {
+  cmd_fixture unl
+  unload_report() { zinit load tst/unl &>/dev/null; zinit unload tst/unl; bindkey '^Xu' }
+  run unload_report
+  assert "$(strip_ansi "$output")" contains 'Unloading tst/unl'
+  assert "$output" contains '"^Xu" undefined-key'
+  unload_quiet() { zinit load tst/unl &>/dev/null; zinit unload -q tst/unl }
+  run unload_quiet
+  assert $state equals 0
+  assert "$output" is_empty
+}
+
+@test 'update: accepts the short and the long form of each option' {
+  upd_fixture tst---updflags updflags
+  local flag
+  for flag in -n --no-pager -v --verbose -r --reset -u --urge -q --quiet; do
+    run zinit update $flag tst/updflags
+    assert $state equals 0
+    assert "$output" does_not_contain 'Incorrect options'
+  done
+  for flag in -a -L -s -p; do
+    run zinit update $flag -q
+    assert "$output" does_not_contain 'Incorrect options'
+  done
+}
+
+@test 'run: -l and --last use the plugin of the previous run' {
+  cmd_fixture runl
+  last_dir() { zinit run tst/runl true; zinit run -l 'print -r -- ${PWD:t}'; zinit run --last 'print -r -- ${PWD:t}' }
+  run last_dir
+  assert "${(j: :)${(f)output}}" same_as 'tst---runl tst---runl'
+}
+
+@test 'debug: start, status, stop, report, revert and clear a session' {
+  session() {
+    zinit debug start; zinit debug status; alias cov-dbg=true
+    zinit debug stop; zinit debug report; zinit debug revert; zinit debug clear
+  }
+  run session
+  local clean=$(strip_ansi "$output")
+  assert $state equals 0
+  assert "$clean" contains 'Started debug mode'
+  assert "$clean" contains 'Stopped debug mode'
+  assert "$clean" contains 'Report for _dtrace/_dtrace'
+  local flag
+  for flag in -h --help; do
+    run zinit debug $flag
+    assert $state equals 0
+    assert "$output" contains 'zinit debug [options] [command]'
+  done
+}
+
+@test 'delete: -h shows the usage, -q prints nothing, -d traces the run' {
+  run zinit delete -h
+  assert $state equals 0
+  assert "$output" contains 'zinit delete [options] [plugins...]'
+  local flags
+  for flags in '-q -y' '--quiet --yes'; do
+    cmd_fixture delq
+    run zinit delete ${=flags} tst/delq
+    assert $state equals 0
+    assert "$output" is_empty
+    assert "$(builtin print -r -- $ZINIT[PLUGINS_DIR]/tst---delq(N))" is_empty
+  done
+  for flags in '-d -y' '--debug --yes'; do
+    cmd_fixture deld
+    run zinit delete ${=flags} tst/deld
+    assert "$output" contains '.zinit-delete:'
+  done
+}
+
+@test 'delete: -c deletes the plugins that are not loaded, -a deletes each one' {
+  delete_each() { zsh -fc '
+    typeset -A ZINIT=( HOME_DIR $1 BIN_DIR $2 ); source $2/zinit.zsh
+    # --all and --clean find an object by its ._zinit/teleid file.
+    fixture() { command mkdir -p $ZINIT[PLUGINS_DIR]/tst---$1/._zinit; print tst/$1 > $ZINIT[PLUGINS_DIR]/tst---$1/._zinit/teleid }
+    fixture keep; fixture gone
+    print ": keep" > $ZINIT[PLUGINS_DIR]/tst---keep/keep.plugin.zsh
+    zinit light tst/keep
+    zinit delete --clean --yes >/dev/null; print -r -- "clean=$(print $ZINIT[PLUGINS_DIR]/tst---*(N:t))"
+    zinit delete -c -a >/dev/null 2>&1; print -r -- "both=$?"
+    fixture gone
+    zinit delete -c -y >/dev/null; print -r -- "c=$(print $ZINIT[PLUGINS_DIR]/tst---*(N:t))"
+    zinit delete -a -y >/dev/null; print -r -- "a=[$(print $ZINIT[PLUGINS_DIR]/tst---*(N:t))]"
+    fixture keep; fixture gone
+    zinit delete --all --yes >/dev/null; print -r -- "all=[$(print $ZINIT[PLUGINS_DIR]/tst---*(N:t))]"
+  ' zsh "$@" }
+  run delete_each "$zi_test_dir/delete-all" "$ZINIT[BIN_DIR]"
+  assert "$output" contains 'clean=tst---keep'
+  assert "$output" contains 'both=1'
+  assert "$output" contains 'c=tst---keep'
+  assert "$output" contains 'a=[]'
+  assert "$output" contains 'all=[]'
+}
+
+@test '_zinit: each command function offers its options and arguments' {
+  # The completion system sets nullglob. The stubs print what a function passes to it.
+  builtin setopt localoptions nullglob
+  local fn
+  for fn in _arguments _describe _message _alternative _call_function compadd; do
+    functions[$fn]='builtin print -r -- "$@"'
+  done
+  _wanted() { builtin print -r -- "$@" ${(P)@[-1]} }
+  builtin source $ZINIT[BIN_DIR]/_zinit >/dev/null
+  local -A offers=(
+    add-fpath '-f --front __zinit_installed_plugins' bindkeys 'key bindings' cclear 'stray completions'
+    cd '__zinit_installed' cdclear '-h --help -q --quiet' cdisable 'enabled completion'
+    cdlist 'compdef replays' cdreplay '-h --help -q --quiet' cenable 'disabled completion'
+    changes '__zinit_installed_plugins' compile '-a --all -h --help -q --quiet __zinit_installed'
+    compiled 'compiled plugins' compinit 'Refresh completions' completions 'list of completions'
+    create 'Plugin Name' creinstall '-h --help -q --quiet -Q --silent __zinit_installed_plugins'
+    csearch '' cuninstall '__zinit_installed' debug '_zinit_debug_cmds'
+    delete '-a --all -c --clean -d --debug -h --help -q --quiet -y --yes __zinit_installed'
+    edit '__zinit_installed' env-whitelist '-h --help -v --verbose _parameters'
+    fpath '-f --front __zinit_installed_plugins' glance '__zinit_installed' help 'usage information'
+    ice 'lucid atload' light '-b --bindkeys -h --help __zinit_installed_plugins'
+    load '-h --help __zinit_installed_plugins' man 'man page' module 'build help info'
+    plugins 'installed plugins' recall '__zinit_installed' recently 'time'
+    report '--all __zinit_installed_plugins' run '-l --last __zinit_installed _normal'
+    self-update '-h --help -n --no-pager -q --quiet' snippet '-x --command -f --force -h --help __zinit_installed_snippets'
+    snippets 'installed snippets' srv 'next quit restart start stop' status '--all __zinit_installed'
+    stress '__zinit_installed_plugins' times '-a --all -h --help -m --moments -s --seconds'
+    uncompile '-a --all -h --help -q --quiet __zinit_installed' unload '-h --help -q --quiet __zinit_installed'
+    update '-a --all -h --help -L --plugins -n --no-pager -p --parallel -q --quiet -r --reset -s --snippets -u --urge __zinit_installed'
+    version 'version numbers' zstatus 'overall Zinit status'
+  )
+  local cmd word out
+  local -a known=( ${(o)${(s.|.)ZINIT[cmds]}:#-*} ) covered=( ${(ok)offers} )
+  assert "$covered" same_as "$known"
+  for cmd in ${(ok)offers}; do
+    (( ${+functions[_zinit_${cmd//-/_}]} )) || fail "_zinit_${cmd//-/_} is not defined"
+    out="$(_zinit_${cmd//-/_} 2>&1)"
+    for word in ${=offers[$cmd]}; do
+      [[ $out = *$word* ]] || fail "_zinit_${cmd//-/_} does not offer $word"
+    done
+  done
+  local -a debug_cmds=( ${(o)_zinit_debug_commands%%:*} )
+  assert "$debug_cmds" same_as 'clear report revert start status stop'
+  assert "$(__zinit_commands)" contains 'zinit commands'
+  assert "$(__zinit_installed)" contains '__zinit_installed_snippets'
+  assert "$(__zinit_installed_plugins)" contains 'zdharma-continuum/zinit-annex-bin-gem-node'
+  assert "$(__zinit_installed_snippets)" contains 'snippets'
+  assert "$(__zinit_list_aliases)" same_as 'ls list uninstall delete'
+  __zinit_completion_caching_policy $ZINIT[BIN_DIR]/_zinit
+  assert $? equals 0
 }

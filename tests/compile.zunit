@@ -25,6 +25,35 @@
   assert $output contains "==> Compiling history-search-multi-word.plugin.zsh [OK]"
 }
 
+@test 'compile, uncompile: -a, -q and -h in both forms' {
+  local dir="$ZINIT[PLUGINS_DIR]/tst---cmpflags" cmd flag
+  # zinit knows an object by its ._zinit directory.
+  command mkdir -p $dir/._zinit
+  print tst/cmpflags > $dir/._zinit/teleid  # --all reads this file
+  print ': plugin' > $dir/cmpflags.plugin.zsh
+  for cmd in compile uncompile; do
+    for flag in -h --help; do
+      run zinit $cmd $flag
+      assert $state equals 0
+      assert "$output" contains "zinit $cmd [options] [plugins...]"
+    done
+  done
+  for flag in -q --quiet; do
+    run zinit compile $flag tst/cmpflags
+    assert $state equals 0
+    assert $dir/cmpflags.plugin.zsh.zwc is_file
+    run zinit uncompile $flag tst/cmpflags
+    assert $state equals 0
+    assert "$(builtin print -r -- $dir/*.zwc(N))" is_empty
+  done
+  for flag in -a --all; do
+    run zinit compile $flag
+    assert $dir/cmpflags.plugin.zsh.zwc is_file
+    run zinit uncompile $flag
+    assert "$(builtin print -r -- $dir/*.zwc(N))" is_empty
+  done
+}
+
 @test 'compile cmd' {
   run zinit for id-as"compile-command" @zdharma-continuum/history-search-multi-word
 
