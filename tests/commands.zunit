@@ -324,6 +324,13 @@
   assert "$output" is_empty
 }
 
+@test 'status --all: ignores files in the plugins directory' {
+  print > $ZINIT[PLUGINS_DIR]/stray-file
+  run zinit status --all
+  command rm -f $ZINIT[PLUGINS_DIR]/stray-file
+  assert "$output" does_not_contain 'stray-file'
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit

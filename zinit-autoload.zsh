@@ -1911,7 +1911,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     builtin setopt localoptions nullglob extendedglob nokshglob noksharrays
 
     typeset -a plugin_paths
-    plugin_paths=( "${ZINIT[PLUGINS_DIR]}"/*(DN) )
+    plugin_paths=( "${ZINIT[PLUGINS_DIR]}"/*(DN-/) )
 
     # Find longest plugin name. Things are ran twice here, first pass
     # is to get longest name of plugin which is having any completions
@@ -2360,7 +2360,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     # Downloaded plugins, without _zlocal/zinit, custom
     typeset -a plugins
-    plugins=( "${ZINIT[PLUGINS_DIR]}"/*(DN) )
+    plugins=( "${ZINIT[PLUGINS_DIR]}"/*(DN-/) )
     +zi-log "Downloaded plugins: {num}$(( ${#plugins} - 1 )){rst}"
 
     # Number of enabled completions, with _zlocal/zinit
@@ -3541,7 +3541,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 
     ZINIT[first-plugin-mark]=init
 
-    for repo in ${ZINIT[PLUGINS_DIR]}/*; do
+    for repo in ${ZINIT[PLUGINS_DIR]}/*(N-/); do
         pd=${repo:t}
         id_as=${pd//---//}
 
