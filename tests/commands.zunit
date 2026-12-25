@@ -342,6 +342,17 @@
   assert $ZINIT[COMPLETIONS_DIR]/_updcomp is_link
 }
 
+@test 'update --parallel: prints every snippet when the last one has no url' {
+  print ': 1' > $zi_test_dir/par.zsh
+  run zinit snippet $zi_test_dir/par.zsh
+  command mkdir -p $ZINIT[SNIPPETS_DIR]/zz-no-url/._zinit
+  print 1 > $ZINIT[SNIPPETS_DIR]/zz-no-url/._zinit/mode
+  run zinit update --all --snippets --parallel 9
+  command rm -rf $ZINIT[SNIPPETS_DIR]/zz-no-url
+  assert $state equals 0
+  assert "$(strip_ansi "$output")" contains 'par.zsh'
+}
+
 @test 'update: warns about saved ices whose annex is not loaded' {
   upd_fixture tst---updices updices
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit
