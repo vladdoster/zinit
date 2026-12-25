@@ -102,6 +102,13 @@
   assert $state equals 0
   assert "$ZPLUGINS/test---make/whatever" is_file
 }
+@test 'make finds PREFIX ?= and passes variables to the build step' {
+  local mf="$zi_test_dir/prefix.mk"
+  print -r -- $'PREFIX ?= /usr/local\nall install:\n\t@echo $@ $(PREFIX) $(X) >> log' > $mf
+  run zinit as"null" id-as"test/make-prefix" atclone"cp $mf Makefile" make"install X=1" for zdharma-continuum/null
+  assert $state equals 0
+  assert "${(j:,:)${(f)"$(<$ZPLUGINS/test---make-prefix/log)"}}" same_as "all $ZPFX 1,install $ZPFX 1"
+}
 @test 'ver with depth checks out the branch' {
   # A shallow clone should also work when a branch is specified by the ver ice.
   run zinit as"null" id-as"test/depth-ver" depth"1" ver"ci/gh-action-lint-workflow" for zdharma-continuum/null

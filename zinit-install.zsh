@@ -2255,7 +2255,8 @@ zimv() {
     make=${make##$eflags}
     [[ $ex == $eflags ]] || return 0
     local make_prefix='prefix'
-    if grep -w -- "PREFIX =" ${dir}/[Mm]akefile >/dev/null; then
+    local -a makefiles=( $dir/[Mm]akefile(N) )
+    if (( $#makefiles )) && command grep -qE '^[[:space:]]*((export|override)[[:space:]]+)?PREFIX[[:space:]]*[:?+]*=' $makefiles; then
         make_prefix="PREFIX"
     fi
 
@@ -2274,10 +2275,13 @@ zimv() {
     local -i ret=0
     {
         build="make -C ${dir} --jobs 4"
+        # The build step needs the variables from the ice as well, e.g. PREFIX=/opt.
+        local -a words=( ${(z)make} ) vars
+        vars=( ${(M)words:#[[:IDENT:]]##[:?+]#=*} )
         +zi-log "{m} ${ice} Building..."
         # +zi-log "{m} ${ice} {faint}${(Ds; ;)build} $make_prefix=$(builtin print -Pnf '%s' ${(D)ZINIT[ZPFX]}){rst}"
-        +zi-log "{dbg} ${ice} eval ${build} $make_prefix=$prefix 2>/dev/null 1>&2"
-        eval "${build} $make_prefix=$prefix" 2>/dev/null 1>&2
+        +zi-log "{dbg} ${ice} eval ${build} $make_prefix=$prefix ${vars[*]} 2>/dev/null 1>&2"
+        eval "${build} $make_prefix=$prefix ${vars[*]}" 2>/dev/null 1>&2
         ret=$?
     } always {
         if (( ret )); then
@@ -2285,12 +2289,15 @@ zimv() {
         fi
         (( TRY_BLOCK_ERROR = 0 ))
     }
+    # Without a target in the ice the second run is the same command.
+    (( $#words == $#vars )) && return $ret
     {
-        install="${build} ${make}"
+        # Last assignment wins in make, so the ice comes after the default prefix.
+        install="${build} $make_prefix=$prefix ${make}"
         # +zi-log "{m} ${ice} {faint}${(Ds; ;)build} $make_prefix=$(builtin print -Pnf '%s' ${ZINIT[POLARIS]}) ${make} {rst}"
         +zi-log "{m} ${ice} Installing in ${(D)ZINIT[ZPFX]}"
-        +zi-log "{dbg} ${ice} eval ${build} $make_prefix=$prefix ${make} 2>/dev/null 1>&2"
-        eval "${(s; ;)install} $make_prefix=$prefix" 2>/dev/null 1>&2
+        +zi-log "{dbg} ${ice} eval ${install} 2>/dev/null 1>&2"
+        eval "$install" 2>/dev/null 1>&2
         ret=$?
     } always {
         if (( ret )); then
