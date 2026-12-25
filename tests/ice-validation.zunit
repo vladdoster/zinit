@@ -146,7 +146,7 @@
     # sentence as a whole.
     setopt localoptions extendedglob
     local plain="${(S)output//$'\e'\[[0-9;]#[a-zA-Z]/}"
-    assert "$plain" contains 'Expected one of: a, b, c'
+    assert "$plain" contains 'Use a, b, c'
 }
 
 @test 'wait-invalid-suffix-d' {

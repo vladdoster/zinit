@@ -129,7 +129,7 @@
   assert $output matches 'Already up to date'; assert $state equals 0
 
   run zinit self-update --help
-  assert $output matches '.*(HELP).*(self-update).*'; assert $state equals 1
+  assert $output matches '.*(Options of).*(self-update).*'; assert $state equals 1
 
   run zinit self-update --quiet
   assert $output is_empty; assert $state equals 0
@@ -310,7 +310,7 @@
   assert $output contains 'Incorrect options given'
   run zinit creinstall test/creinstall3 -h
   assert $state equals 1
-  assert $output contains 'HELP FOR'
+  assert $output contains 'Options of'
   # A chmod does not stop root, so the second half needs a normal user.
   (( EUID )) || return 0
   command mkdir -p $p
@@ -453,7 +453,7 @@
   }
   local digest=aa
   run zinit update o/tool
-  assert "$output" contains 'already up to date'
+  assert "$output" contains 'Already up to date'
   digest=bb
   run zinit update o/tool
   assert "$(<$meta/digest)" same_as 'sha256:bb'
@@ -476,9 +476,9 @@
 @test 'times: shows moments and load times' {
   ZINIT+=( TIME_1_u---p 0.5 AT_TIME_1_u---p 1200 START_TIME 1000 )
   run zinit times --all
-  assert "$(strip_ansi "$output")" contains '200000 ms   500 ms - u/p'
+  assert "$(strip_ansi "$output")" contains '200000 ms    500 ms  u/p'
   run zinit times --seconds
-  assert "$(strip_ansi "$output")" contains '0.5 sec - u/p'
+  assert "$(strip_ansi "$output")" contains '0.5 sec  u/p'
 }
 
 @test 'light: a plugin sees the SECONDS of the shell' {
@@ -587,7 +587,7 @@
   local clean=$(strip_ansi "$output")
   assert $state equals 0
   assert $clean contains 'Updating tst/updsame'
-  assert $(print -r -- "$clean" | sed -n '/Updating tst\/updsame/,/^==>/p' | command grep -c 'already up to date') equals 1
+  assert $(print -r -- "$clean" | sed -n '/Updating tst\/updsame/,/^==>/p' | command grep -c 'Already up to date') equals 1
 }
 
 @test 'update --all: failed plugin gives non-zero exit and a Summary naming the failed id' {
@@ -608,7 +608,7 @@
   run zinit update --all
   local clean=$(strip_ansi "$output")
   assert $clean contains 'Updating lonelyupd'
-  assert $clean contains "pick-ice didn't match"
+  assert $clean contains 'ice matched nothing'
   assert $(print -r -- "$clean" | command grep -A2 '^==> Summary' | command grep -c 'failed (.*lonelyupd.*)') equals 1
   assert $clean does_not_contain 'Warning: /'
   assert $clean does_not_contain '(/lonelyupd'
@@ -640,14 +640,14 @@
   assert "$(<$local_file)" same_as '# new'
   assert "$(<$zi_test_dir/old-inode)" same_as '# old'
   assert "$clean" does_not_contain Resetting
-  assert "$clean" does_not_contain "reset skipped"
+  assert "$clean" does_not_contain 'Reset skipped'
 }
 
 @test 'update: single up-to-date plugin prints its header, and -q -u prints nothing' {
   upd_fixture tst---updquiet updquiet
   run zinit update tst/updquiet
   local clean=$(strip_ansi "$output")
-  assert $(print -r -- "$clean" | sed -n '/^==> Updating tst\/updquiet/,$p' | command grep -c 'already up to date') equals 1
+  assert $(print -r -- "$clean" | sed -n '/^==> Updating tst\/updquiet/,$p' | command grep -c 'Already up to date') equals 1
   run zinit update -q -u tst/updquiet
   local quiet=$(strip_ansi "$output")
   assert "${quiet//[[:space:]]/}" is_empty
@@ -661,7 +661,7 @@
   command mkdir -p $pd/._zinit; builtin print v1 >| $pd/._zinit/ver
   upd_push_commit updtag
   run zinit update tst/updtag
-  assert "$output" contains 'already up to date'
+  assert "$output" contains 'Already up to date'
   assert "$output" does_not_contain 'second commit'
   load_and_update() { zinit light tst/updtag; zinit update tst/updtag }
   run load_and_update
@@ -687,7 +687,7 @@
   run zinit update tst/updpin
   local clean=$(strip_ansi "$output")
   assert $state equals 0
-  assert $clean contains 'already up to date'
+  assert $clean contains 'Already up to date'
   assert $clean does_not_contain "couldn't find remote ref"
   assert "$($g -C $pd rev-parse --short=7 HEAD)" same_as "$old"
   builtin print -rn $new >| $pd/._zinit/ver
@@ -724,7 +724,7 @@
   assert $state equals 0
   run zinit update $url
   assert $state equals 0
-  assert "$(strip_ansi "$output")" contains 'already up to date'
+  assert "$(strip_ansi "$output")" contains 'Already up to date'
   local local_file=$(command find $ZINIT[SNIPPETS_DIR] -name snip2.zsh -type f | head -n1)
   command touch -t 202001010000 $local_file
   builtin print -r '# v2' >| $srv/snip2.zsh
@@ -858,7 +858,7 @@
   # An integer i in the caller turned each option name into 0.
   stress_with_integer() { integer i; zinit stress tst/strs }
   run stress_with_integer
-  assert "$(strip_ansi "$output")" contains 'option NO_SHORT_LOOPS [Success]'
+  assert "$(strip_ansi "$output")" contains 'option NO_SHORT_LOOPS [OK]'
   assert "$output" does_not_contain 'no such option'
 }
 
@@ -977,7 +977,7 @@
   assert "$output" contains 'comp=_gnu_generic'
   assert "$output" contains 'left=0'
   run zinit cdclear
-  assert "$output" contains 'Compdef-replay cleared'
+  assert "$output" contains 'compdef replay entries'
 }
 
 @test 'cenable, cdisable: turn a completion on and off' {
@@ -1111,7 +1111,7 @@
   run zinit module build
   assert "$output" contains 'made-clean'
   assert "$output" contains 'made-all'
-  assert "$output" contains 'Module has been built correctly'
+  assert "$output" contains 'Module built'
   run zinit module build --clean
   assert "$output" contains 'made-distclean'
 }
@@ -1160,9 +1160,9 @@
     assert "$(strip_ansi "$output")" contains 'loading moments'
   done
   run zinit times -s
-  assert "$(strip_ansi "$output")" contains '0.5 sec - u/p'
+  assert "$(strip_ansi "$output")" contains '0.5 sec  u/p'
   run zinit times -a
-  assert "$(strip_ansi "$output")" contains '200000 ms   500 ms - u/p'
+  assert "$(strip_ansi "$output")" contains '200000 ms    500 ms  u/p'
 }
 
 @test 'help options: -h and --help show the options of a command and exit 1' {
@@ -1171,7 +1171,7 @@
     for flag in -h --help; do
       run zinit $cmd $flag
       assert $state equals 1
-      assert "$(strip_ansi "$output")" contains 'HELP FOR'
+      assert "$(strip_ansi "$output")" contains 'Options of'
     done
   done
 }
@@ -1352,7 +1352,7 @@
   assert "$(strip_ansi "$output")" contains 'Installed 1 completion'
   run zinit creinstall --help
   assert $state equals 1
-  assert "$output" contains 'HELP FOR'
+  assert "$output" contains 'Options of'
 }
 
 @test 'snippet: --force copies the file again, --command adds it to PATH' {

@@ -150,8 +150,8 @@
 @test 'ziextract error on missing file' {
   run ziextract /tmp/zi-nonexistent-file.zip
   assert $state equals 1
-  assert $output contains 'ERROR'
-  assert $output contains "doesn't exist"
+  assert $output contains 'Error'
+  assert $output contains 'does not exist'
 }
 @test 'ziextract plain single file (not an archive)' {
   # A bare gh-r-style release binary: no "unrecognized archive" error,
@@ -161,7 +161,7 @@
   _zi_extract_plain() { cd "$workdir" && ziextract jq-macos-arm64 }
   run _zi_extract_plain
   assert $state equals 0
-  assert $output does_not_contain "didn't recognize archive type"
+  assert $output does_not_contain 'unknown archive type'
   assert $output contains 'not an archive'
   assert "$workdir/jq-macos-arm64" is_executable
   rm -rf "$workdir"
@@ -183,7 +183,7 @@
   run zinit as"program" from"gh-r" bpick"*AppImage" mv"gh* -> ghostty" id-as"test/ghostty" for pkgforge-dev/ghostty-appimage
   assert $state equals 0
   assert $output does_not_contain 'ERROR'
-  assert $output does_not_contain "didn't recognize archive type"
+  assert $output does_not_contain 'unknown archive type'
   assert "$ZPLUGINS/test---ghostty/ghostty" is_file
   assert "$ZPLUGINS/test---ghostty/ghostty" is_executable
   local -a leftovers=( "$ZPLUGINS"/test---ghostty/*.appimage(N) )
@@ -194,7 +194,7 @@
   printf 'plain text\n' > "$workdir/somefile"
   _zi_extract_bogus() { cd "$workdir" && ziextract somefile bogus-type }
   run _zi_extract_bogus
-  assert $output contains "didn't recognize archive type"
+  assert $output contains 'unknown archive type'
   rm -rf "$workdir"
 }
 @test 'ziextract plain (no flattening)' {
