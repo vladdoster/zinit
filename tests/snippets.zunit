@@ -81,4 +81,48 @@ EOF
 }
 
 
+
+@test 'svn ice: installs, updates and resets a GitHub subdirectory with git' {
+  local work=$zi_test_dir/remotes/mono dir=$ZINIT[SNIPPETS_DIR]/svnmono
+  local -a g=( command git -C $work -c user.name=zunit -c user.email=zunit@localhost )
+  local -x GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.$zi_test_dir/remotes/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/svntst/
+  local url=https://github.com/svntst/mono/trunk/plugins/one
+  command mkdir -p $work/plugins/one; command git init --quiet $work
+  print 'print one' > $work/plugins/one/one.plugin.zsh; print a > $work/plugins/one/lib; print b > $work/other
+  $g add . && $g commit --quiet -m one
+  # A copy from the time of svn has files and no Git repository.
+  command mkdir -p $dir/.svn $dir/._zinit; print old > $dir/lib
+  print 1 > $dir/._zinit/mode; print $url > $dir/._zinit/teleid; print $url > $dir/._zinit/url; print svnmono > $dir/._zinit/id-as
+
+  run zinit update svnmono
+  assert $state equals 0
+  assert "$(command ls -A $dir)" does_not_contain '.svn'
+  assert "$(command ls -A $dir)" does_not_contain 'other'
+  assert "$(<$dir/lib)" same_as a
+
+  print c > $work/plugins/one/new; $g add . && $g commit --quiet -m two
+  print edited > $dir/lib
+  run zinit update svnmono
+  assert $state equals 0
+  assert "$(<$dir/new)" same_as c
+  assert "$(<$dir/lib)" same_as edited
+  # The same file changed on both sides.
+  print d > $work/plugins/one/lib; $g commit --quiet -am three
+  run zinit update svnmono
+  assert $state not_equal_to 0
+  assert "$(<$dir/lib)" same_as edited
+  run zinit update --reset svnmono
+  assert $state equals 0
+  assert "$(<$dir/lib)" same_as d
+  run zinit delete --yes svnmono
+  assert $state equals 0
+}
+
+@test 'svn ice: a missing GitHub subdirectory leaves nothing behind' {
+  local -x GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.$zi_test_dir/remotes/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/svntst/
+  load_missing() { zinit ice svn id-as'svngone'; zinit snippet https://github.com/svntst/gone/trunk/nosuch }
+  run load_missing
+  assert $state equals 4
+  assert "$(command ls $ZINIT[SNIPPETS_DIR])" does_not_contain svngone
+}
 # vim:ft=zsh:sw=2:sts=2:et:foldmarker=@test,}:foldmethod=marker

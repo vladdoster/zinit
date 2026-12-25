@@ -415,7 +415,7 @@
 
   .zinit-get-object-path snippet "$url1"
   local_dirA=$reply[-3] dirnameA=$reply[-2]
-  [[ -d "$local_dirA/$dirnameA/.svn" ]] && {
+  [[ -d "$local_dirA/$dirnameA/.svn" || -d "$local_dirA/$dirnameA/.git" ]] && {
     svn_dirA=".svn"
     if { .zinit-first % "$local_dirA/$dirnameA"; } {
       fileB_there=( ${reply[-1]} )

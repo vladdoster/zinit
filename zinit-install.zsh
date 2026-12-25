@@ -823,6 +823,51 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
 
     return 0
 } # ]]]
+# FUNCTION: .zinit-mirror-using-git [[[
+# Does the work of .zinit-mirror-using-svn for GitHub, which dropped Subversion.
+# The working copy is a Git repository without commits. Its index holds the tree
+# of the subdirectory, so the files land directly in $3.
+#
+# $1 - URL: https://github.com/<user>/<repo>/{trunk,{branches,tags,tree}/<name>}[/<path>]
+# $2 - mode, "" - normal, "-u" - update, "-t" - test
+# $3 - subdirectory (not path) with working copy
+.zinit-mirror-using-git() {
+    setopt localoptions extendedglob warncreateglobal
+    local mode="$2" dir="$3" ref=HEAD
+    local -a git=( command git -C "$dir" ) parts=( ${(s:/:)1#*://github.com/} )
+    local repo="https://github.com/$parts[1]/$parts[2]" kind="$parts[3]"
+    shift 3 parts
+    if [[ $kind != trunk ]]; then
+        ref="${${(M)kind:#tags}:+refs/tags/}$parts[1]"
+        shift parts
+    fi
+    local tree="FETCH_HEAD:${(j:/:)parts}"
+
+    # A copy that svn made is always out of date.
+    [[ $mode = -t && ! -d $dir/.git ]] && return 0
+
+    integer new=0
+    if [[ ! -d $dir/.git ]]; then
+        new=1
+        command git init --quiet "$dir" && $git remote add origin "$repo" || return 1
+    fi
+    if $git fetch --quiet --depth 1 --filter=blob:none origin "$ref"; then
+        if [[ $mode = -t ]]; then
+            ! $git diff-index --cached --quiet "$tree" 2>/dev/null
+            return
+        fi
+        # -m stops at a file with local changes, --reset overwrites it.
+        $git update-index -q --refresh >/dev/null
+        $git read-tree ${${${(M)new:#1}:+--reset}:--m} -u "$tree" && {
+            command rm -rf -- "$dir/.svn"
+            return 0
+        }
+    elif [[ $mode = -t ]]; then
+        return 0
+    fi
+    (( new )) && { command rm -rf -- "$dir/.git"; command rmdir -- "$dir" 2>/dev/null; }
+    return 1
+} # ]]]
 # FUNCTION: .zinit-mirror-using-svn [[[
 # Used to clone subdirectories from Github. If in update mode
 # (see $2), then invokes `svn update', in normal mode invokes
@@ -836,6 +881,11 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
 .zinit-mirror-using-svn() {
     setopt localoptions extendedglob warncreateglobal
     local url="$1" update="$2" directory="$3"
+
+    if [[ $url = http(|s)://github.com/[^/]##/[^/]##/(trunk|(branches|tags|tree)/[^/]##)(|/*) ]]; then
+        .zinit-mirror-using-git "$@"
+        return
+    fi
 
     (( ${+commands[svn]} )) || \
         builtin print -Pr -- "${ZINIT[col-error]}Warning:%f%b Subversion not found" \
@@ -972,7 +1022,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
             (
                 .zinit-cd-quiet "$local_dir" || return 4
 
-                (( !OPTS[opt_-q,--quiet] && ${+ICE[svn]} )) && +zi-log "{m} Downloading {url}$sname{rst} with Subversion"
+                (( !OPTS[opt_-q,--quiet] && ${+ICE[svn]} )) && +zi-log "{m} Downloading {url}$sname{rst}"
 
                 if (( ${+ICE[svn]} )) {
                     if [[ $update = -u ]] {
@@ -1012,7 +1062,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                             if (( OPTS[opt_-q,--quiet] )); then
                                 local id_msg_part="{…} (identified as{ehi}: {id-as}$id_as{rst})"
                                 +zi-log "{i} Updating snippet {happy}${sname}{rst}${ICE[id-as]:+$id_msg_part}"
-                                +zi-log "{m} Downloading {url}$sname{rst} with Subversion"
+                                +zi-log "{m} Downloading {url}$sname{rst}"
                             fi
                             .zinit-mirror-using-svn "$url" "-u" "$dirname" || return 4
                         }
@@ -2151,7 +2201,13 @@ zimv() {
         }
         if [[ $type == snippet ]] {
             if (( $+ICE[svn] )) {
-                if [[ $skip_pull -eq 0 && -d $filename/.svn ]] {
+                if [[ $skip_pull -eq 0 && -d $filename/.git ]] {
+                    (( !OPTS[opt_-q,--quiet] )) && {
+                        +zi-log -n "{m} Resetting with "
+                        builtin print -r -- "git checkout-index --force --all ($msg_bit)"
+                    }
+                    command git -C $filename checkout-index --force --all
+                } elif [[ $skip_pull -eq 0 && -d $filename/.svn ]] {
                     # Print paths and reset code raw. +zi-log treats {word} in them as a tag.
                     (( !OPTS[opt_-q,--quiet] )) && {
                         +zi-log -n "{m} Resetting with "

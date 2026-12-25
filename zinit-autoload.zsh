@@ -3692,7 +3692,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     if [[ "$st" = "status" ]]; then
         if (( ${+ICE2[svn]} )); then
             builtin print -r -- "${ZINIT[col-info]}Status for ${${${local_dir:h}:t}##*--}/${local_dir:t}${ZINIT[col-rst]}"
-            ( builtin cd -q "$local_dir"; command svn status -vu )
+            ( builtin cd -q "$local_dir"
+              if [[ -d .git ]] { command git --no-pager diff --stat } else { command svn status -vu } )
             retval=$?
             builtin print
         else
