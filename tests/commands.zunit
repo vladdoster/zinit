@@ -853,3 +853,69 @@
   assert "$(strip_ansi "$output")" contains 'option NO_SHORT_LOOPS [Success]'
   assert "$output" does_not_contain 'no such option'
 }
+
+@test 'source: a first start registers the ice hooks when $p holds a path' {
+  # run evaluates a word that holds `=' in this shell, so the child shell needs a function.
+  first_start() { zsh -fc 'p=/a/b; typeset -A ZINIT=( HOME_DIR $1 BIN_DIR $2 ); source $2/zinit.zsh; print hooks=$(( ${#ZINIT_EXTS2} > 0 ))' zsh "$@" }
+  run first_start "$zi_test_dir/first-start" "$ZINIT[BIN_DIR]"
+  assert "$output" contains 'hooks=1'
+}
+
+@test 'source: creates $ZSH_CACHE_DIR/completions and adds it to fpath' {
+  cache_dir() {
+    zsh -fc 'unset ZSH_CACHE_DIR; XDG_CACHE_HOME=$1/cache; typeset -A ZINIT=( HOME_DIR $1/zi BIN_DIR $2 ); source $2/zinit.zsh
+      [[ -d $1/cache/zinit/completions ]] && print dir-ok; (( ${fpath[(Ie)$1/cache/zinit/completions]} )) && print fpath-ok' zsh "$@"
+  }
+  run cache_dir "$zi_test_dir/cache-home" "$ZINIT[BIN_DIR]"
+  assert "${(j: :)${(f)output}}" same_as 'dir-ok fpath-ok'
+}
+
+@test 'source: NO_ALIASES leaves the name zi free for a function' {
+  own_zi() { zsh -fc 'typeset -A ZINIT=( NO_ALIASES 1 HOME_DIR $1 BIN_DIR $2 ); source $2/zinit.zsh; eval "zi() { print own-zi }"; zi' zsh "$@" }
+  run own_zi "$zi_test_dir/no-aliases" "$ZINIT[BIN_DIR]"
+  assert $state equals 0
+  assert "$output" same_as 'own-zi'
+}
+
+@test 'snippets: lists with ls -R when eza, exa and tree are missing' {
+  list_plain() { zsh -fc 'hash -f; unhash eza exa tree 2>/dev/null; typeset -A ZINIT=( HOME_DIR $1 BIN_DIR $2 ); source $2/zinit.zsh; print -r -- "cmd=$ZINIT[LIST_COMMAND]"; zinit snippets' zsh "$@" }
+  run list_plain "$zi_test_dir" "$ZINIT[BIN_DIR]"
+  assert $state equals 0
+  assert "$output" contains 'cmd=ls -R'
+  assert "$output" does_not_contain 'unrecognized option'
+  assert "$output" does_not_contain 'illegal option'
+}
+
+@test 'creinstall: links through a symlinked plugin directory, not to its real path' {
+  local real="$zi_test_dir/nfs/crelink" c="$ZINIT[COMPLETIONS_DIR]"
+  command mkdir -p $real
+  builtin print -r '#compdef zi-cre-l' >| $real/_zi-cre-l
+  command ln -sfn $real $ZINIT[PLUGINS_DIR]/test---crelink
+  run zinit creinstall -Q test/crelink
+  assert $state equals 0
+  assert "$(command readlink $c/_zi-cre-l)" same_as "$ZINIT[PLUGINS_DIR]/test---crelink/_zi-cre-l"
+}
+
+@test 'installer: stops with an error when the clone fails' {
+  local bin="$zi_test_dir/nogit" home="$zi_test_dir/inst-home"
+  command mkdir -p $bin $home
+  print -r -- $'#!/bin/sh\nexit 128' > $bin/git; command chmod +x $bin/git
+  run env PATH="$bin:$PATH" HOME=$home ZDOTDIR=$home XDG_DATA_HOME=$home/data NO_INPUT=1 NO_EDIT=1 NO_TUTORIAL=1 sh $ZINIT[BIN_DIR]/scripts/install.sh
+  assert $state not_equal_to 0
+  assert "$output" contains 'Failed to clone'
+}
+
+@test 'help, README: name the commands that zinit has, and none that is gone' {
+  local readme="$(<$ZINIT[BIN_DIR]/README.md)" word
+  run zinit help
+  local help="$(strip_ansi "$output")"
+  assert "$help" contains '—— plugins {keyword}'
+  assert "$help" contains '—— snippets'
+  assert "$help" does_not_contain 'loaded|list'
+  for word in '`plugins [keyword]`' '`snippets`' '`debug start`' '`zinit completions 5`' 'quiet `zinit self-update` first' '**2** to **5** times faster'; do
+    assert "$readme" contains "$word"
+  done
+  for word in list-plugins list-snippets dtrace dstart; do
+    assert "$readme" does_not_contain "$word"
+  done
+}
