@@ -409,3 +409,12 @@
   assert $state equals 0
   assert "$output" same_as 'two'
 }
+
+@test 'snippets: lists files without a terminal and keeps a UTF-8 locale' {
+  local tool="$zi_test_dir/show-args"
+  print -r -- $'#!/bin/sh\necho "args=$* LANG=$LANG"' > $tool; command chmod +x $tool
+  list_in() { local -x LANG=$1; ZINIT[LIST_COMMAND]=$tool; zinit snippets }
+  run list_in de_DE.UTF-8
+  assert $state equals 0
+  assert "$output" contains 'args=. LANG=de_DE.UTF-8'
+}
