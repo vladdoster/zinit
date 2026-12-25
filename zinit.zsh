@@ -476,10 +476,6 @@ builtin setopt noaliases
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     builtin setopt extendedglob warncreateglobal typesetsilent noshortloops
 
-    is-at-least 5.3 && \
-        .zinit-add-report "${ZINIT[CUR_USPL2]}" "Bindkey ${(j: :)${(q+)@}}" || \
-        .zinit-add-report "${ZINIT[CUR_USPL2]}" "Bindkey ${(j: :)${(q)@}}"
-
     # Remember to perform the actual bindkey call.
     typeset -a pos
     pos=( "$@" )
@@ -489,6 +485,20 @@ builtin setopt noaliases
     # option.
     local -A opts
     zparseopts -A opts -D ${(s::):-lLdDAmrsevaR} M: N:
+
+    # One call can bind many keys. Each pair needs its own bindmap lookup and unload record.
+    if (( $# > 2 && $# % 2 == 0 )) && [[ -z ${(k)opts[(I)^-[MRs]]} ]]; then
+        local key widget
+        integer retval
+        for key widget; do
+            :zinit-tmp-subst-bindkey "${(@)pos[1,-${#}-1]}" "$key" "$widget" || retval=$?
+        done
+        return $retval
+    fi
+
+    is-at-least 5.3 && \
+        .zinit-add-report "${ZINIT[CUR_USPL2]}" "Bindkey ${(j: :)${(q+)pos[@]}}" || \
+        .zinit-add-report "${ZINIT[CUR_USPL2]}" "Bindkey ${(j: :)${(q)pos[@]}}"
 
     if (( ${#opts} == 0 ||
         ( ${#opts} == 1 && ${+opts[-M]} ) ||
