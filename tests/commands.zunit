@@ -79,9 +79,14 @@
   run zinit snippet $base/missing.zsh
   kill $srv_pid 2>/dev/null
   local left="$(command find $ZINIT[SNIPPETS_DIR] -path '*missing*')"
-  command rm -rf $ZINIT[SNIPPETS_DIR]/*127.0.0.1*(N)
   assert $state not_equal_to 0
   assert "$left" is_empty
+  # a failed update keeps the copy that is already there
+  run zinit update $base/snip3.zsh
+  local kept="$(<$(command find $ZINIT[SNIPPETS_DIR] -name snip3.zsh -type f | head -n1))"
+  command rm -rf $ZINIT[SNIPPETS_DIR]/*127.0.0.1*(N)
+  assert $state not_equal_to 0
+  assert "$kept" same_as '# v2'
 }
 @test 'delete --all' {
   run zinit as'completion' is-snippet for @'https://github.com/docker/cli/blob/master/contrib/completion/zsh/_docker'
