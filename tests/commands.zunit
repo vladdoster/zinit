@@ -843,3 +843,13 @@
   assert $state equals 0
   assert "$output" contains 'beep'
 }
+
+@test 'stress: compiles the plugin under each option, with an integer i in the caller' {
+  upd_fixture tst---strs strs
+  command mkdir -p $ZINIT[PLUGINS_DIR]/tst---strs/._zinit
+  # An integer i in the caller turned each option name into 0.
+  stress_with_integer() { integer i; zinit stress tst/strs }
+  run stress_with_integer
+  assert "$(strip_ansi "$output")" contains 'option NO_SHORT_LOOPS [Success]'
+  assert "$output" does_not_contain 'no such option'
+}

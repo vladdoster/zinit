@@ -2464,6 +2464,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     integer compiled=1
     [[ -e "${fname}.zwc" ]] && command rm -f "${fname}.zwc" || compiled=0
 
+    local i
     local -a ZINIT_STRESS_TEST_OPTIONS
     ZINIT_STRESS_TEST_OPTIONS=(
         "NO_SHORT_LOOPS" "IGNORE_BRACES" "IGNORE_CLOSE_BRACES"
