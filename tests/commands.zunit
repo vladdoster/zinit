@@ -425,6 +425,18 @@
   command rm -rf $ZINIT[PLUGINS_DIR]/o---tool
 }
 
+@test 'srv: reports a service that no shell runs' {
+  command mkdir -p $ZINIT[SERVICES_DIR]
+  command mkfifo $ZINIT[SERVICES_DIR]/idle.fifo
+  run zinit srv idle stop
+  assert $state equals 1
+  assert "$output" contains 'No shell runs the service'
+  run zinit srv idle start
+  assert $state equals 0
+  run zinit srv nosuch stop
+  assert $state equals 1
+}
+
 @test 'gh-r: selects a release asset for the host' {
   (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
   # pick <system> <machine> <asset>... prints the name of the selected asset

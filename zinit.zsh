@@ -3272,15 +3272,20 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                     zi::version
                     ;;
                 (srv)
-                    () { setopt localoptions extendedglob warncreateglobal
-                    [[ ! -e ${ZINIT[SERVICES_DIR]}/"$2".fifo ]] && { builtin print "No such service: $2"; } ||
-                        { [[ $3 = (#i)(next|stop|quit|restart) ]] &&
-                            { builtin print "${(U)3}" >>! ${ZINIT[SERVICES_DIR]}/"$2".fifo || builtin print "Service $2 inactive"; ___retval=1; } ||
-                                { [[ $3 = (#i)start ]] && rm -f ${ZINIT[SERVICES_DIR]}/"$2".stop ||
-                                    { builtin print "Unknown service-command: $3"; ___retval=1; }
-                                }
-                        }
-                    } "$@"
+                    local ___fifo="$ZINIT[SERVICES_DIR]/$2.fifo" ___fd
+                    if [[ -z $2 || ! -e $___fifo ]]; then
+                        +zi-log "{e} No such service: {obj}$2{rst}"; ___retval=1
+                    elif [[ ${(L)3} = start ]]; then
+                        command rm -f "${___fifo:r}.stop"
+                    elif [[ ${(L)3} != (next|stop|quit|restart) ]]; then
+                        +zi-log "{e} Unknown service command: {cmd}$3{rst}. Use start, stop, restart, next or quit"; ___retval=1
+                    # Without nonblock, this waits forever when no shell runs the service.
+                    elif zmodload zsh/system && sysopen -w -o nonblock -u ___fd "$___fifo" 2>/dev/null; then
+                        builtin print -u $___fd -r -- "${(U)3}"
+                        exec {___fd}>&-
+                    else
+                        +zi-log "{e} No shell runs the service {obj}$2{rst}"; ___retval=1
+                    fi
                     ;;
                 (module)
                     .zinit-module "${@[2-correct,-1]}"; ___retval=$?
