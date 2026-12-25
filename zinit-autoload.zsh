@@ -3135,6 +3135,12 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     # a forced download (i.e.: the medium doesn't allow to peek update)
     ZINIT[annex-multi-flag:pull-active]=0
 
+    # A load in this session records teleid. Without ver there, the saved ver is stale.
+    # The ices of a package exist only on disk.
+    local -a loaded=( "${(@Q)${(@z)ZINIT_SICE[$id_as]}}" )
+    (( ${loaded[(Ie)teleid]} && ! ${loaded[(Ie)ver]} && ! ${loaded[(Ie)pack]} )) && \
+        command rm -f -- "${ZINIT[PLUGINS_DIR]}/${id_as//\//---}/._zinit/ver"
+
     (( ${#ICE[@]} > 0 )) && { ZINIT_SICE[$user${${user:#(%|/)*}:+/}$plugin]=""; local nf="-nftid"; }
 
     .zinit-compute-ice "$user${${user:#(%|/)*}:+/}$plugin" "pack$nf" \
@@ -3289,7 +3295,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
               integer had_output=0
               local IFS=$'\n'
               # zsh backgrounds only the last pipeline of `a && b | c &`, so $! is stale after a failed fetch.
-              if command git fetch --quiet --prune; then
+              # git fetch without a ref reports the commits of the default branch.
+              local ref=${ice[ver]:#$pin}
+              if command git fetch --quiet --prune ${ref:+$remote} $ref; then
                 command git --no-pager log --color --date=short --pretty=format:'%Cgreen%cd %h %Creset%s%n' ..${pin:-FETCH_HEAD} | \
                 while read line; do
                   [[ -n ${line%%[[:space:]]##} ]] && {
