@@ -340,6 +340,18 @@
   _assert_dirs_restored "$zi_test_dir" "$oldpwd_away"
 }
 
+@test 'atinit and atload restore the directory when the ice body returns' {
+  # A return in the ice body also ends the zinit function that called it.
+  local ice
+  for ice in 'atinit' 'atload' 'atload!'; do
+    local id="test/return-${ice//\!/-bang}"
+    _oldpwd_fixture $id
+    zinit as"null" id-as"$id" ${ice%!}"${(M)ice%!}return 3" for zdharma-continuum/null || true
+    assert "$PWD" same_as "$zi_test_dir"
+    assert "$OLDPWD" same_as "$oldpwd_away"
+  done
+}
+
 @test 'atload survives a since-deleted $OLDPWD' {
   # Restoring by bouncing through the original $OLDPWD must not blow up when
   # that directory is gone: no error on stderr, and no leak of the plugin dir.
