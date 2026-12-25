@@ -1867,10 +1867,15 @@ ziextract() {
             →zinit-extract() { →zinit-check cpio "$file" || return 1; $ZINIT[BIN_DIR]/share/rpm2cpio.zsh "$file" | command cpio -imd --no-absolute-filenames; }
             ;;
         ((#i)*.exe|(#i)*.pe32)
-            →zinit-extract() {
-                command chmod a+x -- ./$file
-                ./$file /S /D="`cygpath -w $PWD`"
-            }
+            # Only an NSIS installer takes /S and /D. Any other .exe is the program itself.
+            if LC_ALL=C command grep -q NullsoftInst -- "$file"; then
+                →zinit-extract() {
+                    command chmod a+x -- ./$file
+                    ./$file /S /D="`cygpath -w $PWD`"
+                }
+            else
+                ext=
+            fi
             ;;
     esac
 

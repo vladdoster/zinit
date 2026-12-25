@@ -166,6 +166,17 @@
   assert "$workdir/jq-macos-arm64" is_executable
   rm -rf "$workdir"
 }
+@test 'ziextract does not run a program that ends in .exe' {
+  local workdir=$(mktemp -d)
+  print '#!/bin/sh\ntouch started' > $workdir/jq-win32.exe
+  _zi_extract_exe() { cd "$workdir" && ziextract jq-win32.exe }
+  run _zi_extract_exe
+  assert $state equals 0
+  assert "$(command ls $workdir)" same_as 'jq-win32.exe'
+  assert "$workdir/jq-win32.exe" is_executable
+  command rm -rf "$workdir"
+}
+
 @test 'gh-r appimage: bpick + mv on non-archive asset' {
   # Real-world recipe for the ziextract non-archive fallback: the AppImage is not
   # an archive, must be kept, marked executable, and renamed by the mv ice.
