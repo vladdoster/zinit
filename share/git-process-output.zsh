@@ -7,7 +7,9 @@ emulate -LR zsh
 
 setopt typesetsilent extendedglob warncreateglobal
 
-typeset -gi COLS ttyfd
+typeset -gi COLS ttyfd tty last_pr=-1
+# a redraw is only readable on a terminal
+[[ -t 1 ]] && tty=1
 typeset -gF cols_time
 # inside $(...) fd 1 is a pipe, so keep a copy of the terminal
 exec {ttyfd}>&1
@@ -40,7 +42,7 @@ if whence tput &> /dev/null; then
   fi
 fi
 
-if (( $+ZINIT_CNORM )); then
+if (( $+ZINIT_CNORM && tty )); then
   trap $ZINIT_CNORM EXIT INT TERM
 fi
 
@@ -97,7 +99,7 @@ draw_line() {
     shown+=${shown:+, }$'\e[38;5;'${${${(M)names[i]:#$active}:+81}:-155}m$names[i]$'\e[39m'": $vals[i]"
   done
   # clear what a wider line left behind
-  print -nr -- $shown$'\e[K\r'
+  (( tty )) && print -nr -- $shown$'\e[K\r' || print -nr -- $shown
 }
 
 integer have_1_counting=0 have_2_total=0 have_3_receiving=0 have_4_deltas=0 have_5_compress=0
@@ -106,19 +108,22 @@ integer loop_count=0
 
 IFS=''
 
-[[ $+ZINIT_CIVIS == 1 && -n $TERM ]] && eval $ZINIT_CIVIS
+(( $+ZINIT_CIVIS && tty )) && [[ -n $TERM ]] && eval $ZINIT_CIVIS
 
 if [[ -n $TERM ]]; then
 
   { command perl -pe 'BEGIN { $|++; $/ = \1 }; tr/\r/\n/' || gstdbuf -o0 gtr '\r' '\n' || cat } |& while read -r line; do
     (( ++ loop_count ))
     if [[ "$line" = "Cloning into"* ]]; then
+      (( tty )) && print -rn -- $'\e[K'
       print $line
       continue
     elif [[ "$line" = (#i)*user*name* || "$line" = (#i)*password* ]]; then
+      (( tty )) && print -rn -- $'\e[K'
       print $line
       continue
     elif [[ "$line" = remote:*~*(Counting|Total|Compressing|Enumerating)* || "$line" = fatal:* ]]; then
+      (( tty )) && print -rn -- $'\e[K'
       print $line
       continue
     fi
@@ -160,7 +165,8 @@ if [[ -n $TERM ]]; then
     if (( loop_count >= 2 )); then
       integer pr
       (( pr = have_4_deltas ? deltas_4 / 10 : ( have_3_receiving ? receiving_3 / 10 : ( have_5_compress ? compress_5 / 10 : ((( loop_count - 1 )/14 ) % 10) + 1 )) ))
-      draw_line $pr
+      last_pr=$pr
+      (( tty )) && draw_line $pr
     fi
   done
 
@@ -168,9 +174,11 @@ else
   grep fatal:
 fi
 
+# without a terminal, show the final state once
+(( !tty && last_pr >= 0 )) && draw_line $last_pr
 print
 
-[[ $+ZINIT_CNORM == 1 && -n $TERM ]] && eval $ZINIT_CNORM
+(( $+ZINIT_CNORM && tty )) && [[ -n $TERM ]] && eval $ZINIT_CNORM
 
 unset ZINIT_CNORM ZINIT_CIVIS
 

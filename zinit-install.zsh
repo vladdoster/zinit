@@ -1465,7 +1465,10 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     setopt extendedglob noshortloops nowarncreateglobal rcquotes typesetsilent
     local IFS= n=$'\n' r=$'\r' zero=$'\0' line seg
     local -a size segs match mbegin mend
-    integer cols=${COLUMNS:-80} last=-1 bar filled open i
+    integer cols=${COLUMNS:-80} last=-1 bar filled open i tty
+    local pending
+    # a redraw is only readable on a terminal
+    [[ -t 1 ]] && tty=1
     (( cols >= 10 )) || cols=80   # no terminal
 
     {
@@ -1490,20 +1493,24 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         if [[ $seg == (#b)[\#[:space:]]#(<->(.<->|))% ]]; then
           # 7 columns hold the space and the percentage
           (( bar = cols - 1 - 7, filled = bar * match[1] / 100 ))
-          (( bar > 0 )) && print -nr -- "${r}${(r:bar:: :)${(l:filled::#:):-}} ${(l:5:: :)match[1]}%"$'\e[K'
+          (( bar > 0 )) && pending="${(r:bar:: :)${(l:filled::#:):-}} ${(l:5:: :)match[1]}%"
+          (( tty )) && print -nr -- "${r}${pending}"$'\e[K'
           open=1
         elif [[ -z $seg ]]; then
           continue
         elif (( i < ${#segs} )); then
-          print -r -- "${r}${seg}"$'\e[K'
+          (( tty )) && print -r -- "${r}${seg}"$'\e[K' || print -r -- "$seg"
           open=0
         else
-          print -nr -- "${r}${seg[1,cols-1]}"$'\e[K'
+          pending=${seg[1,cols-1]}
+          (( tty )) && print -nr -- "${r}${pending}"$'\e[K'
           open=1
         fi
       done
     done
 
+    # without a terminal, show the last state once
+    (( open && !tty )) && print -nr -- "$pending"
     (( open )) && print
 } # ]]]
 # FUNCTION: .zi::get-architecture [[[

@@ -1423,6 +1423,8 @@
   for width in 120 40; do
     run git_progress $width
     assert $state equals 0
+    # captured output gets the final state once, with no redraws
+    assert "$output" does_not_contain $'\r'
     longest[$width]=0
     for line in "${(@ps:\r:)output}"; do
       line=${line//$'\e'\[[0-9;?]#[a-zA-Z]/}
