@@ -139,6 +139,7 @@ zinit_checkout_ref() {
     echo_success "Checked out $git_obj_type $ref"
   else
     echo_error "Failed to check out $git_obj_type $ref"
+    return 1
   fi
 
   unset ref git_obj_type
@@ -164,7 +165,7 @@ zinit_update() {
   # fetch our branch (to ensure the target commit exists locally)
   zinit_git_exec fetch origin "$ZINIT_BRANCH"
 
-  zinit_checkout_ref
+  zinit_checkout_ref || return 1
   if zinit_git_exec pull origin "$ZINIT_BRANCH"; then
     echo_success "Updated zinit to $(zinit_current_version)"
   fi
@@ -193,7 +194,7 @@ zinit_install() {
     return "$clone_status"
   fi
 
-  zinit_checkout_ref
+  zinit_checkout_ref || return 1
 
   if [ -d "${ZINIT_REPO_DIR_NAME}" ]; then
     echo_success "Zinit succesfully installed to " \
