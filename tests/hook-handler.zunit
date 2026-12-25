@@ -85,3 +85,16 @@
   run load_turbo
   assert "${(j: :)${(f)output}}" same_as 'SOURCED left=0'
 }
+
+@test 'scheduler polls once per second, and only while a task waits' {
+  polls() { sched | command grep -c '@zinit-scheduler following' }
+  cd_twice() {
+    zle() { :; }; add-zsh-hook() { :; }
+    ZINIT_TASKS=( '<no-data>' ) ZINIT_RUN=()
+    @zinit-scheduler; @zinit-scheduler; polls
+    ZINIT_TASKS+=( "$EPOCHSECONDS+99+1 p 1 light a/b" )
+    @zinit-scheduler; @zinit-scheduler; polls
+  }
+  run cd_twice
+  assert "${(j: :)${(f)output}}" same_as '0 1'
+}
