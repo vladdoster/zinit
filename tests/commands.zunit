@@ -806,3 +806,19 @@
   local -a leaked=( ${(M)${(f)output}:#(autoload|bindkey|zstyle|alias|zle|compdef|m)=*} )
   assert "$leaked" is_empty
 }
+
+@test 'update --all: the summary time includes a reload of zinit' {
+  (( ${+functions[.zinit-confirm]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-autoload.zsh"
+  upd_fixture tst---updtime updtime
+  slow_reload() {
+    .zinit-self-update() { command sleep 1.2 }
+    ZINIT[mtime]=0  # zinit reloads when the times of its files changed
+    zinit update --all --plugins
+  }
+  local -F start=$EPOCHREALTIME
+  run slow_reload
+  local -F elapsed=$(( EPOCHREALTIME - start ))
+  [[ $(strip_ansi "$output") =~ 'plugins? in ([0-9.]+)s' ]]
+  # Without the reload in the summary, the two times differ by the 1.2 seconds or more.
+  assert $(( elapsed - ${match[1]:-0} < 1 )) equals 1
+}

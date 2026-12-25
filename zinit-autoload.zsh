@@ -3514,7 +3514,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     setopt extendedglob nullglob warncreateglobal typesetsilent noshortloops
 
-    local -F2 SECONDS=0
+    # The restarted call keeps the timer, so the summary time includes the reload.
+    [[ $2 = restart ]] || local -F2 SECONDS=0
 
     # Silence self-update during bulk updates, then restore the original quiet state
     # (avoid re-declaring OPTS as local — it would shadow the caller's flags like --parallel)
