@@ -546,7 +546,7 @@ ZINIT[EXTENDED_GLOB]=""
     local user="${reply[-2]}" plugin="${reply[-1]}" uspl
     [[ "$user" = "%" ]] && uspl="${user}${plugin}" || uspl="${reply[-2]}${reply[-2]:+---}${reply[-1]//\//---}"
 
-    reply=( "${ZINIT[PLUGINS_DIR]}/$uspl"/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN) )
+    .zinit-find-completion-files "${ZINIT[PLUGINS_DIR]}/$uspl"
 } # ]]]
 # FUNCTION: .zinit-check-comp-consistency [[[
 # Zinit creates symlink for each installed completion.
@@ -636,7 +636,8 @@ ZINIT[EXTENDED_GLOB]=""
 
     .zinit-get-path "$1" "$2"
     [[ -e $REPLY ]] && {
-        completions=( $REPLY/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN) )
+        .zinit-find-completion-files "$REPLY" 1
+        completions=( $reply )
     } || {
         builtin print "No completions found for \`$1${${1:#(%|/)*}:+${2:+/}}$2'"
         return 1
@@ -1594,7 +1595,7 @@ EOF
 —— compiled                      – list plugins that are compiled
 —— compinit                      – refresh installed completions
 —— create ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}               – create plugin (also together with Github repository)
-—— creinstall ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}           – install completions for plugin, can also receive absolute local path; -q – quiet
+—— creinstall [-q] [-Q] ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]} – install completions for plugin, can also receive absolute local path
 —— csearch                       – search for available completions from any plugin
 —— cuninstall ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}           – uninstall completions for plugin
 —— debug                         – manage debug mode
@@ -1643,6 +1644,7 @@ EOF
 local -a ice_order
 ice_order=( ${${(s.|.)ZINIT[ice-list]}:#teleid} ${(@)${(@)${(@Akons:|:u)${ZINIT_EXTS[ice-mods]//\'\'/}}/(#s)<->-/}:#(.*|dynamic-unscope)} )
 print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
+print -- "\nRun 'zinit COMMAND --help' for more information on a command."
 } # ]]]
 
 # FUNCTION: .zinit-list-bindkeys [[[
@@ -1916,7 +1918,8 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     typeset -a completions
     local pp
     for pp in "${plugin_paths[@]}"; do
-        completions=( "$pp"/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1|*.lua)(DN^/) )
+        .zinit-find-completion-files "$pp"
+        completions=( $reply )
         if [[ "${#completions[@]}" -gt 0 ]]; then
             local pd="${pp:t}"
             [[ "${#pd}" -gt "$longest" ]] && longest="${#pd}"
@@ -1927,7 +1930,8 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
 
     local c
     for pp in "${plugin_paths[@]}"; do
-        completions=( "$pp"/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1|*.lua)(DN^/) )
+        .zinit-find-completion-files "$pp"
+        completions=( $reply )
 
         if [[ "${#completions[@]}" -gt 0 ]]; then
             # Array of completions, e.g. ( _cp _xauth )
@@ -3433,6 +3437,9 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     }
 
     integer retval
+    # .zinit-install-completions reads this flag and skips its own compinit.
+    # This function runs compinit one time, after the last object.
+    local -i ___zinit_defer_compinit=1
 
     if (( OPTS[opt_-p,--parallel] )) && [[ $1 = update ]] {
         (( !OPTS[opt_-q,--quiet] )) && \
@@ -3474,7 +3481,8 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     ICE=()
 
     if (( OPTS[opt_-s,--snippets] && !OPTS[opt_-l,--plugins] )) {
-        return
+        [[ $st = status ]] || .zinit-compinit 1 1 &>/dev/null
+        return 0
     }
 
     if [[ $st = status ]]; then

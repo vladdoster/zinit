@@ -256,13 +256,38 @@
     fi
     .zinit-any-colorify-as-uspl2 "$1" "$2"
 
-    +zi-log "{error}No such (plugin or snippet){rst}: $REPLY."
-
+    local expands
     [[ $nospec -eq 0 && $spec1 != $spec2 ]] \
-      && +zi-log "(expands to: {file}${spec2#%}{rst})."
+      && expands=" (expands to {file}${spec2#%}{rst})"
+
+    +zi-log "{e} No such plugin or snippet: $REPLY$expands"
 
     return 1
   fi
+  return 0
+} # ]]]
+# FUNCTION: .zinit-find-completion-files [[[
+# Finds the completion files (_name) under a directory. The search skips .git.
+# Returns them in the `reply' array.
+#
+# $1 - directory of a plugin or a snippet
+# $2 - 1 skips the first-line check. An uninstall uses it to find old links.
+.zinit-find-completion-files() {
+  builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
+  builtin setopt extendedglob nullglob
+  local f line
+  local -a candidates
+  # -. keeps regular files and links to them. It drops directories and dangling links.
+  candidates=( "$1"/(^.git/)#_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.yaml|*.py|*.lua|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN-.) )
+  reply=()
+  [[ $2 = 1 ]] && { reply=( $candidates ); return 0 }
+  # compinit loads a file only when its first word is #compdef or #autoload.
+  for f in $candidates; do
+    [[ -r $f ]] || continue
+    line=
+    IFS= builtin read -r line < $f
+    [[ $line = \#(compdef|autoload)(|[[:space:]]*) ]] && reply+=( $f )
+  done
   return 0
 } # ]]]
 # FUNCTION: .zinit-first [[[

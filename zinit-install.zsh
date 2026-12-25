@@ -13,11 +13,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
 .zinit-jq-check() {
     command -v jq >/dev/null && return 0
 
-    +zi-log "{error}❌ ERROR: jq binary not found" \
-        "{nl}{u-warn}Please install jq:{rst}" \
-        "https://github.com/jqlang/jq" \
-        "{nl}{u-warn}To do so with zinit, please refer to:{rst}" \
-        "https://github.com/zdharma-continuum/zinit/wiki/%F0%9F%A7%8A-Recommended-ices#jq"
+    +zi-log "{e} {cmd}jq{rst} is not installed. Run {cmd}zi for from'gh-r' mv'jq* -> jq' as'program' @jqlang/jq{rst}"
     return 1
 } # ]]]
 # FUNCTION: .zinit-json-get-value [[[
@@ -542,13 +538,19 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     return 0
 } # ]]]
 # FUNCTION: .zinit-install-completions [[[
-# Installs all completions of given plugin. After that they are visible to
-# 'compinit'. Visible completions can be selectively disabled and enabled. User
-# can access completion data with 'completions' subcommand.
+# Links the completion files (_name) of a plugin or a snippet into
+# ZINIT[COMPLETIONS_DIR], then runs compinit. Use `zinit completions' to list
+# them, and `zinit cdisable' and `zinit cenable' to turn one off and on.
 #
-# $1 - plugin spec (4 formats: user---plugin, user/plugin, user, plugin)
-# $2 - plugin if $1 (i.e., user) given
-# $3 - if 1, then reinstall, otherwise only install completions that are not present
+# $1 - plugin spec (user---plugin, user/plugin, user, plugin, a path, or .),
+#      or % when $2 is the directory of a snippet
+# $2 - plugin when $1 is a user, or the snippet directory when $1 is %
+# $3 - 1 replaces the completions that are already there, 0 keeps them
+# $4 - -q hides the line for each file, -Q hides the summary and warnings too.
+#      OPTS[opt_-q,--quiet] in the caller acts as -q.
+#
+# Sets the INSTALLED_COMPS and SKIPPED_COMPS arrays.
+# Returns 1 when the plugin does not exist or a link fails.
 .zinit-install-completions() {
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     setopt nullglob extendedglob warncreateglobal typesetsilent noshortloops
@@ -563,64 +565,99 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     .zinit-any-to-user-plugin "$id_as" ""
     local user=${reply[-2]}
     local plugin=${reply[-1]}
-    .zinit-any-colorify-as-uspl2 "$user" "$plugin"
-    local abbrev_pspec=$REPLY
 
     .zinit-exists-physically-message "$id_as" "" || return 1
 
-    # Symlink any completion files included in the plugin directory
-    typeset -a completions already_symlinked backup_comps
-    local c cfile bkpfile
+    # dir holds the files, spec names the object in messages, cmd_spec in commands.
+    local dir spec cmd_spec
     # The plugin == . is a semi-hack/trick to handle 'creinstall .' properly
-    [[ $user == % || ( -z $user && $plugin == . ) ]] && \
-        completions=( "${plugin}"/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.yaml|*.py|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN^/) ) || \
-        completions=( "${ZINIT[PLUGINS_DIR]}/${id_as//\//---}"/**/_[^_.]*~*(*.zwc|*.html|*.txt|*.png|*.jpg|*.jpeg|*.js|*.md|*.yml|*.yaml|*.py|*.ri|_zsh_highlight*|/zsdoc/*|*.ps1)(DN^/) )
-    already_symlinked=( "${ZINIT[COMPLETIONS_DIR]}"/_[^_.]*~*.zwc(DN) )
-    backup_comps=( "${ZINIT[COMPLETIONS_DIR]}"/[^_.]*~*.zwc(DN) )
+    if [[ $user == % || ( -z $user && $plugin == . ) ]]; then
+        dir=$plugin cmd_spec=${(D)plugin}
+        spec="{file}$cmd_spec{rst}"
+    else
+        dir=${ZINIT[PLUGINS_DIR]}/${id_as//\//---} cmd_spec=$id_as
+        spec="{pid}$id_as{rst}"
+    fi
 
-    # Symlink completions if they are not already there
-    # either as completions (_fname) or as backups (fname)
-    # OR - if its a reinstall
-    for c in "${completions[@]:A}"; do
-        cfile="${c:t}"
-        bkpfile="${cfile#_}"
-        if [[ ( -z ${already_symlinked[(r)*/$cfile]} || $reinstall = 1 ) &&
-              -z ${backup_comps[(r)*/$bkpfile]}
-        ]]; then
-            if [[ $reinstall = 1 ]]; then
-                # Remove old files
-                command rm -f "${ZINIT[COMPLETIONS_DIR]}/$cfile" "${ZINIT[COMPLETIONS_DIR]}/$bkpfile"
+    .zinit-find-completion-files "$dir"
+    local -a completions=( $reply )
+    local cdir=${ZINIT[COMPLETIONS_DIR]}
+    integer retval=0
+
+    if (( ! $#completions )); then
+        (( quiet )) || +zi-log "{w} No completions found in $spec"
+    elif [[ ! -d $cdir ]]; then
+        +zi-log "{e} {dir}${(D)cdir}{rst} does not exist. Run {cmd}exec zsh{rst} to recreate it"
+        retval=1 completions=()
+    elif [[ ! -w $cdir ]]; then
+        +zi-log "{e} {dir}${(D)cdir}{rst} is not writable. Run {cmd}chmod u+w ${(D)cdir}{rst}"
+        retval=1 completions=()
+    fi
+
+    # zsh/files has ln and rm as builtins, so no process starts for each file.
+    local -a ln_cmd=( command ln ) rm_cmd=( command rm )
+    zmodload -F zsh/files b:zf_ln b:zf_rm 2>/dev/null && ln_cmd=( zf_ln ) rm_cmd=( zf_rm )
+
+    local c cfile bkpfile dest target owner
+    local -a seen
+    for c in "${completions[@]:a}"; do
+        cfile=${c:t}
+        bkpfile=${cfile#_}
+        dest=$cdir/$cfile
+
+        # A plugin can hold two files of one name. The first one wins.
+        (( ${seen[(Ie)$cfile]} )) && continue
+        seen+=( $cfile )
+
+        # Find the owner when the link in place comes from a different object.
+        # -e is false for a dangling link, so the link below replaces it.
+        owner=
+        if [[ -e $dest ]]; then
+            target=${dest:A}
+            if [[ $target != ${c:A} ]]; then
+                if [[ $target = ${ZINIT[PLUGINS_DIR]:A}/* ]]; then
+                    owner="{pid}${${target#${ZINIT[PLUGINS_DIR]:A}/}%%/*}{rst}"
+                else
+                    owner="{file}${(D)target}{rst}"
+                fi
             fi
-            INSTALLED_COMPS+=( $cfile )
-            (( quiet )) || builtin print -Pr "Symlinking completion ${ZINIT[col-uname]}$cfile%f%b to completions directory."
-            command ln -fs "$c" "${ZINIT[COMPLETIONS_DIR]}/$cfile"
-            # Make compinit notice the change
-            .zinit-forget-completion "$cfile" "$quiet"
-        else
+        fi
+
+        # Keep a completion that is there or that the user disabled (fname).
+        if (( ! reinstall )) && [[ -e $dest || -e $cdir/$bkpfile || -L $cdir/$bkpfile ]]; then
             SKIPPED_COMPS+=( $cfile )
-            (( quiet )) || builtin print -Pr "Not symlinking completion \`${ZINIT[col-obj]}$cfile%f%b', it already exists."
-            (( quiet )) || builtin print -Pr "${ZINIT[col-info2]}Use \`${ZINIT[col-pname]}zinit creinstall $abbrev_pspec${ZINIT[col-info2]}' to force install.%f%b"
+            [[ -n $owner ]] && (( quiet < 2 )) && \
+                +zi-log "{w} {obj}$cfile{rst} is already installed from $owner." \
+                    "Run {cmd}zinit creinstall $cmd_spec{rst} to replace it"
+            continue
+        fi
+
+        [[ -n $owner ]] && (( quiet < 2 )) && +zi-log "{w} Replacing {obj}$cfile{rst} from $owner"
+        (( reinstall )) && $rm_cmd -f -- "$dest" "$cdir/$bkpfile"
+        (( quiet )) || +zi-log "{m} Linking {obj}$cfile{rst}"
+        if $ln_cmd -fs -- "$c" "$dest"; then
+            INSTALLED_COMPS+=( $cfile )
+        else
+            +zi-log "{e} Failed to link {obj}$cfile{rst} into {dir}${(D)cdir}{rst}"
+            retval=1
         fi
     done
 
-    local comps msg
-    local -A comp_types=(\$INSTALLED_COMPS 'Installed' \$SKIPPED_COMPS 'Skipped re-installing')
-    for comps msg in ${(kv)comp_types}; do
-        local comps_num=${#${(e)comps}}
-        if (( comps_num > 0 )); then
-            +zi-log "{m} ${msg} {num}$comps_num{rst} completion${=${comps_num:#1}:+s}"
-            if (( quiet == 0 )); then
-                +zi-log "{m} Added $comps_num completion${=${comps_num:#1}:+s} to {var}$comps{rst} array"
-            fi
-        fi
-    done
+    integer installed=$#INSTALLED_COMPS
+    (( installed && quiet < 2 )) && \
+        +zi-log "{m} Installed {num}$installed{rst} completion${${installed:#1}:+s} from $spec"
 
     if (( ZSH_SUBSHELL )) {
         builtin print -rl -- $INSTALLED_COMPS >! ${TMPDIR:-/tmp}/zinit.installed_comps.$$.lst
         builtin print -rl -- $SKIPPED_COMPS >! ${TMPDIR:-/tmp}/zinit.skipped_comps.$$.lst
     }
 
-    .zinit-compinit 1 1 &>/dev/null
+    # A subshell cannot change the completions of its parent shell.
+    # .zinit-update-or-status-all sets the flag and runs compinit one time.
+    if (( $#completions && ! ZSH_SUBSHELL && ! ${+___zinit_defer_compinit} )); then
+        .zinit-compinit 1 1 &>/dev/null
+    fi
+    return retval
 } # ]]]
 # FUNCTION: .zinit-compinit [[[
 # User-exposed `compinit' frontend which first ensures that all
@@ -628,42 +665,36 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
 # that it runs normal `compinit', which should more easily detect
 # Zinit's completions.
 #
-# No arguments.
+# $1 - 1 runs the function under --parallel too
+# $2 - 1 passes -C to compinit, which skips compaudit
 .zinit-compinit() {
-    # This might be called during sourcing when setting up the plugins dir, so check that OPTS is actually existing
-    [[ -n $OPTS && -n ${OPTS[opt_-p,--parallel]} && $1 != 1 ]] && return
+    # OPTS is unset when zinit.zsh calls this to set up the plugins dir.
+    # A subscript on a non-hash OPTS runs as arithmetic, so check the type first.
+    [[ ${(t)OPTS} = association* && -n ${OPTS[opt_-p,--parallel]} && $1 != 1 ]] && return
 
     builtin emulate -LR zsh ${=${options[xtrace]:#off}:+-o xtrace}
     builtin setopt nullglob extendedglob warncreateglobal typesetsilent
 
-    integer use_C=$2
+    local c dump=${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump}
+    local -a compinit_opts
 
-    typeset -a symlinked backup_comps
-    local c cfile bkpfile action
+    # The dump is deleted below, so -C only skips compaudit.
+    [[ $2 = 1 ]] && compinit_opts+=( -C )
+    compinit_opts+=( -d $dump ${(Q)${(z)ZINIT[COMPINIT_OPTS]}} )
 
-    symlinked=( "${ZINIT[COMPLETIONS_DIR]}"/_[^_.]*~*.zwc )
-    backup_comps=( "${ZINIT[COMPLETIONS_DIR]}"/[^_.]*~*.zwc )
-
-    # Delete completions if they are really there, either
-    # as completions (_fname) or backups (fname)
-    for c in "${symlinked[@]}" "${backup_comps[@]}"; do
-        action=0
-        cfile="${c:t}"
-        cfile="_${cfile#_}"
-        bkpfile="${cfile#_}"
-
-        #print -Pr "${ZINIT[col-info]}Processing completion $cfile%f%b"
-        .zinit-forget-completion "$cfile"
+    # Forget each completion, active (_fname) or disabled (fname).
+    for c in "${ZINIT[COMPLETIONS_DIR]}"/(_|)[^_.]*~*.zwc; do
+        .zinit-forget-completion "_${${c:t}#_}"
     done
 
-    +zi-log "Initializing completion ({func}compinit{rst}){…}"
-    command rm -f ${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump}
+    +zi-log "{m} Running {func}compinit{rst}"
+    command rm -f $dump
 
     # Workaround for a nasty trick in _vim
     (( ${+functions[_vim_files]} )) && unfunction _vim_files
 
     builtin autoload -Uz compinit
-    compinit ${${(M)use_C:#1}:+-C} -d ${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump} "${(Q@)${(z@)ZINIT[COMPINIT_OPTS]}}"
+    compinit $compinit_opts
 } # ]]]
 # FUNCTION: .zinit-download-file-stdout [[[
 # Downloads file to stdout. Supports following backend commands:
@@ -1113,17 +1144,18 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
 
             command mkdir -p "$local_dir/$dirname"
             # A bad argument such as `zinit snippet help` lands here: say what a snippet can be.
-            if [[ ! -e $url ]] {
-                +zi-log "{e} The file {file}$url{rst} doesn't exist. A snippet is a URL, a shorthand such as" \
-                    "{cmd}OMZP::git{rst}, or a path to a file. See {cmd}zinit snippet --help{rst}"
+            local why
+            if [[ ! -e $url ]]; then
+                why="does not exist. Pass a URL, a shorthand such as {cmd}OMZP::git{rst}, or a file path. See {cmd}zinit snippet --help{rst}"
+            elif [[ ! -f $url && $url != /dev/null ]]; then
+                why="is a directory or a special file. Pass a regular file"
+            elif [[ ! -r $url ]]; then
+                why="is not readable. Run {cmd}chmod +r{rst} on the file"
+            fi
+            if [[ -n $why ]]; then
+                +zi-log "{e} {file}${(D)url}{rst} $why"
                 retval=4
-            } elif [[ ! -f $url && $url != /dev/null ]] {
-                +zi-log "{e} {file}$url{rst} is not a regular file"
-                retval=4
-            } elif [[ ! -r $url && $url != /dev/null ]] {
-                +zi-log "{e} {file}$url{rst} is not readable. Check its permissions"
-                retval=4
-            }
+            fi
             if (( retval == 4 )) {
                 # The check above already said why. A copy would only fail again.
                 :

@@ -2706,9 +2706,12 @@ zinit() {
         --bindkeys opt_-b,--bindkeys
         -x         opt_-x,--command:"Load the snippet as a {cmd}command{rst}, i.e.: add it to {var}\$PATH{rst} and set {b-lhi}+x{rst} on it."
         --command  opt_-x,--command
+        -Q         opt_-Q,--silent:"Hide all output except errors."
+        --silent   opt_-Q,--silent
         cdclear       "--help|--quiet|-h|-q"
         cdreplay      "--help|--quiet|-h|-q"
-        delete        "--all|--clean|--help|--quiet|--yes|-a|-c|-h|-q|-y"
+        creinstall    "--help|--quiet|--silent|-Q|-h|-q"
+        delete      "--all|--clean|--help|--quiet|--yes|-a|-c|-h|-q|-y"
         env-whitelist "--help|--verbose|-h|-v"
         light         "--help|-b|-h"
         snippet       "--command|--force|--help|-f|-h|-x"
@@ -2720,7 +2723,7 @@ zinit() {
     )
 
     cmd="$1"
-    if [[ $cmd == (times|unload|env-whitelist|update|snippet|load|light|cdreplay|cdclear|self-update) ]]; then
+    if [[ $cmd == (times|unload|env-whitelist|update|snippet|load|light|cdreplay|cdclear|self-update|creinstall) ]]; then
         if (( $@[(I)-*] || OPTS[opt_-h,--help] )); then
             .zinit-parse-opts "$cmd" "$@"
             if (( OPTS[opt_-h,--help] )); then
@@ -3121,7 +3124,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                         if .zinit-cdisable "$___f"; then
                             (( ${+functions[.zinit-forget-completion]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-install.zsh" || return 1
                             .zinit-forget-completion "$___f"
-                            +zi-log "Initializing completion system ({func}compinit{rst}){…}"
+                            +zi-log "{m} Running {func}compinit{rst}"
                             builtin autoload -Uz compinit
                             compinit -d ${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump} "${(Q@)${(z@)ZINIT[COMPINIT_OPTS]}}"
                         else
@@ -3139,7 +3142,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                         if .zinit-cenable "$___f"; then
                             (( ${+functions[.zinit-forget-completion]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-install.zsh" || return 1
                             .zinit-forget-completion "$___f"
-                            +zi-log "Initializing completion system ({func}compinit{rst}){…}"
+                            +zi-log "{m} Running {func}compinit{rst}"
                             builtin autoload -Uz compinit
                             compinit -d ${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump} "${(Q@)${(z@)ZINIT[COMPINIT_OPTS]}}"
                         else
@@ -3150,11 +3153,14 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                 (creinstall)
                     (( ${+functions[.zinit-install-completions]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-install.zsh" || return 1
                     # Installs completions for plugin. Enables them all. It is a reinstallation, thus every obstacle gets overwritten or removed.
-                    [[ $2 = -[qQ] ]] && { 5=$2; shift; }
-                    .zinit-install-completions "${2%%(///|//|/)}" "${3%%(///|//|/)}" 1 "${(M)4:#-[qQ]}"; ___retval=$?
-                    [[ -z ${(M)4:#-[qQ]} ]] && +zi-log "Initializing completion ({func}compinit{rst}){…}"
-                    builtin autoload -Uz compinit
-                    compinit -d ${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump} "${(Q@)${(z@)ZINIT[COMPINIT_OPTS]}}"
+                    # The option table above already set OPTS and rejected unknown options.
+                    # -q reaches the function through OPTS. -Q wins over -q.
+                    local -a ___cargs=( ${@[2,-1]:#-*} )
+                    if [[ -z ${___cargs[1]} ]]; then
+                        +zi-log "{e} Argument needed, try: {cmd}zinit help{rst}"; ___retval=1
+                    else
+                        .zinit-install-completions "${___cargs[1]%%(///|//|/)}" "${___cargs[2]%%(///|//|/)}" 1 "${OPTS[opt_-Q,--silent]:+-Q}"; ___retval=$?
+                    fi
                     ;;
                 (cuninstall)
                     if [[ -z $2 && -z $3 ]]; then
@@ -3163,7 +3169,7 @@ You can try to prepend {apo}${___q}{lhi}@{apo}'{error} to the ID if the last ice
                         (( ${+functions[.zinit-forget-completion]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-install.zsh" || return 1
                         # Uninstalls completions for plugin.
                         .zinit-uninstall-completions "${2%%(///|//|/)}" "${3%%(///|//|/)}"; ___retval=$?
-                        +zi-log "Initializing completion ({func}compinit{rst}){…}"
+                        +zi-log "{m} Running {func}compinit{rst}"
                         builtin autoload -Uz compinit
                         compinit -d ${ZINIT[ZCOMPDUMP_PATH]:-${ZDOTDIR:-$HOME}/.zcompdump} "${(Q@)${(z@)ZINIT[COMPINIT_OPTS]}}"
                     fi

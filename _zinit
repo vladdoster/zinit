@@ -193,7 +193,12 @@ _zinit_create(){
 } # ]]]
 # FUNCTION: _zinit_creinstall [[[
 _zinit_creinstall(){
-  _arguments - plugin '1::plugin:__zinit_installed_plugins' && ret=0
+  _arguments \
+    '(- 1)'{-h,--help}'[Show the usage]' \
+    '(-q --quiet -Q --silent)'{-q,--quiet}'[Hide the line for each file]' \
+    '(-q --quiet -Q --silent)'{-Q,--silent}'[Hide all output except errors]' \
+    '1: : _alternative "plugins:installed plugin:__zinit_installed_plugins" "directories:directory:_files -/"' \
+    && ret=0
 } # ]]]
 # FUNCTION: _zinit_csearch [[[
 _zinit_csearch(){

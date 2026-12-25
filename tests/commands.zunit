@@ -166,3 +166,56 @@
   assert $state not_equal_to 0
   assert "$(command find $ZINIT[SNIPPETS_DIR] -path '*missing*')" is_empty
 }
+
+@test 'creinstall: links tagged files, keeps the name of a linked file' {
+  local p="$ZINIT[PLUGINS_DIR]/test---creinstall" c="$ZINIT[COMPLETIONS_DIR]"
+  command mkdir -p $p
+  builtin print -r '#compdef zi-cre-a' >| $p/_zi-cre-a
+  builtin print -r '#compdef zi-cre-tool' >| $p/tool.zsh
+  command ln -sf tool.zsh $p/_zi-cre-tool
+  builtin print -r 'not a completion' >| $p/_zi-cre-untagged
+  run zinit creinstall test/creinstall
+  assert $state equals 0
+  # A color code follows each word, so match the plural alone.
+  assert $output contains 'completions from'
+  assert $c/_zi-cre-a is_link
+  assert $c/_zi-cre-tool is_link
+  assert "$(builtin print -r -- $c/*zi-cre-untagged*(N) $c/tool.zsh(N))" is_empty
+}
+
+@test 'creinstall: restores a disabled completion' {
+  local p="$ZINIT[PLUGINS_DIR]/test---creinstall2" c="$ZINIT[COMPLETIONS_DIR]"
+  command mkdir -p $p
+  builtin print -r '#compdef zi-cre-b' >| $p/_zi-cre-b
+  run zinit creinstall -Q test/creinstall2
+  assert $state equals 0
+  assert $output is_empty
+  run zinit cdisable zi-cre-b
+  assert $c/zi-cre-b is_link
+  run zinit creinstall -q test/creinstall2
+  assert $state equals 0
+  assert $c/_zi-cre-b is_link
+  assert "$(builtin print -r -- $c/zi-cre-b(N))" is_empty
+}
+
+@test 'creinstall: fails without an argument, on an unknown option, on a read-only directory' {
+  local p="$ZINIT[PLUGINS_DIR]/test---creinstall3" c="$ZINIT[COMPLETIONS_DIR]"
+  run zinit creinstall
+  assert $state equals 1
+  assert $output contains 'Argument needed'
+  run zinit creinstall test/creinstall3 --bogus
+  assert $state equals 1
+  assert $output contains 'Incorrect options given'
+  run zinit creinstall test/creinstall3 -h
+  assert $state equals 1
+  assert $output contains 'HELP FOR'
+  # A chmod does not stop root, so the second half needs a normal user.
+  (( EUID )) || return 0
+  command mkdir -p $p
+  builtin print -r '#compdef zi-cre-c' >| $p/_zi-cre-c
+  command chmod 555 $c
+  run zinit creinstall test/creinstall3
+  command chmod 755 $c
+  assert $state equals 1
+  assert $output contains 'is not writable'
+}

@@ -85,21 +85,22 @@
   assert $state not_equal_to 0
 }
 @test 'completions' {
-  run zinit as"null" id-as"test/completions" atclone"touch _whatever" completions for zdharma-continuum/null
+  run zinit as"null" id-as"test/completions" atclone"print '#compdef whatever' > _whatever" completions for zdharma-continuum/null
   assert $state equals 0
   assert "$ZPLUGINS/test---completions/_whatever" is_file
   assert "$ZINIT[COMPLETIONS_DIR]/_whatever" is_file
 }
 @test 'completions-overwrite' {
   # if both are given, the completions wins
-  run zinit as"null" id-as"test/completions-overwrite" atclone"touch _whatever2" nocompletions completions for zdharma-continuum/null
+  run zinit as"null" id-as"test/completions-overwrite" atclone"print '#compdef whatever2' > _whatever2" nocompletions completions for zdharma-continuum/null
   assert $state equals 0
   assert "$ZPLUGINS/test---completions-overwrite/_whatever2" is_file
   assert "$ZINIT[COMPLETIONS_DIR]/_whatever2" is_file
 }
 @test 'completions-ignored' {
   # only the _valid file should be installed as a completion
-  run zinit as"null" id-as"test/ignored_completions" atclone"touch __init__.py _valid" completions for zdharma-continuum/null
+  # _untagged has no #compdef first line, so compinit cannot load it.
+  run zinit as"null" id-as"test/ignored_completions" atclone"touch __init__.py _untagged; print '#compdef valid' > _valid" completions for zdharma-continuum/null
   assert $state equals 0
   assert "$ZPLUGINS/test---ignored_completions/_valid" is_file
   assert "$ZPLUGINS/test---ignored_completions/__init__.py" is_file
@@ -108,6 +109,7 @@
   # so it dies on an odd element count and never matches a bare name anyway.
   local -a comps=( "$ZINIT[COMPLETIONS_DIR]"/_*(N:t) )
   assert __init__.py not_in $comps
+  assert _untagged not_in $comps
 }
 @test 'ziextract error on missing file' {
   run ziextract /tmp/zi-nonexistent-file.zip
