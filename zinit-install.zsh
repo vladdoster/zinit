@@ -1459,11 +1459,14 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     return $?
 } # ]]]
 # FUNCTION: .zinit-single-line [[[
-# Display cURL progress bar on a single line
+# Redraws the cURL progress bar on one line, at the current terminal width
 .zinit-single-line() {
     emulate -LR zsh
     setopt extendedglob noshortloops nowarncreateglobal rcquotes typesetsilent
-    local IFS= n=$'\n' r=$'\r' zero=$'\0'
+    local IFS= n=$'\n' r=$'\r' zero=$'\0' line seg
+    local -a size match mbegin mend
+    integer cols=${COLUMNS:-80} last=-1 bar filled open
+    (( cols >= 10 )) || cols=80   # no terminal
 
     {
       command perl -pe 'BEGIN { $|++; $/ = \1 }; tr/\r\n/\n\0/' \
@@ -1473,15 +1476,28 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     } 2>/dev/null | while read -r line;
 
     do
-      if [[ $line == *$zero* ]]; then
-        # cURL doesn't add a newline to progress bars
-        print -nr -- "${r}${(l:COLUMNS:: :):-}${r}${line//${zero}}"
-      else
-        print -nr -- "${r}${(l:COLUMNS:: :):-}${r}${${line//[${r}${n}]/}%\%*}${${(M)line%\%}:+%}"
+      # this subshell gets no WINCH, so ask the terminal once a second
+      if (( SECONDS != last )); then
+        size=( ${(s: :)"$(command stty size 0<&2 2>/dev/null)"} )
+        (( ${size[2]:-0} >= 10 )) && cols=$size[2]
+        last=$SECONDS
       fi
+      # a zero byte stands for a newline: the text before it was a whole line
+      for seg in "${(@ps:\0:)line}"; do
+        seg=${seg//[${r}${n}]/}
+        if [[ $seg == (#b)[\#[:space:]]#(<->(.<->|))% ]]; then
+          # 7 columns hold the space and the percentage
+          (( bar = cols - 1 - 7, filled = bar * match[1] / 100 ))
+          (( bar > 0 )) && print -nr -- "${r}${(r:bar:: :)${(l:filled::#:):-}} ${(l:5:: :)match[1]}%"$'\e[K'
+          open=1
+        elif [[ -n $seg ]]; then
+          print -r -- "${r}${seg}"$'\e[K'
+          open=0
+        fi
+      done
     done
 
-    print
+    (( open )) && print
 } # ]]]
 # FUNCTION: .zi::get-architecture [[[
 .zi::get-architecture () {
@@ -2196,6 +2212,7 @@ zimv() {
                         }
                     }
                 } elif (( !OPTS[opt_-q,--quiet] )) {
+                        +zi-log -n "{m} Reset skipped: "
                         [[ -f $local_dir/$dirname/$filename ]] && \
                             builtin print -r -- "no new copy to download" || \
                             builtin print -r -- "$filename already deleted"
@@ -2212,7 +2229,6 @@ zimv() {
                     ( builtin cd -q "$local_dir" && builtin eval "$ICE[reset]" )
                 } else {
                     (( !OPTS[opt_-q,--quiet] )) && +zi-log "{m} Resetting: reinstalling the release ($msg_bit)"
-                        +zi-log -n "{m} Reset skipped: "
                 }
                 # A reset release gets a fresh download. ziextract keeps the old files in ._backup until it succeeds.
                 ZINIT[annex-multi-flag:pull-active]=2
