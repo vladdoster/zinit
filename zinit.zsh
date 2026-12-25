@@ -2285,13 +2285,11 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 
     # Reset color attributes at the end of the message
     msg=$msg$ZINIT[col-rst]
+    # Needed to correctly end a message with {nl}. The carriage return goes before
+    # the newline: after it, the next line began with one and lost any indent.
+    [[ -n ${opt:#*n*} || -z $opt ]] && msg+=$'\015'
     # Output the processed message:
     builtin print -Pr ${opt:#--} -- $msg
-
-    # Needed to correctly end a message with {nl}.
-    if [[ -n ${opt:#*n*} || -z $opt ]]; then
-        print -n $'\015'
-    fi
 } # ]]]
 # FUNCTION: +zinit-message [[[
 # Wrapper function to maintain backward compatibility
