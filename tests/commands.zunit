@@ -473,6 +473,14 @@
   assert "$(strip_ansi "$output")" contains '0.5 sec - u/p'
 }
 
+@test 'light: a plugin sees the SECONDS of the shell' {
+  upd_fixture tst---seconds seconds
+  print 'print "SECONDS=${(t)SECONDS}"' > $ZINIT[PLUGINS_DIR]/tst---seconds/seconds.plugin.zsh
+  run zinit light tst/seconds
+  assert "$output" contains 'SECONDS=integer-special'
+  command rm -rf $ZINIT[PLUGINS_DIR]/tst---seconds
+}
+
 @test 'commands return the exit code of their action' {
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---rc
   run zinit run tst/rc 'return 3'

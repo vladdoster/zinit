@@ -1450,7 +1450,8 @@ builtin setopt noaliases
 #
 # $1 - url (can be local, absolute path).
 .zinit-load-snippet() {
-    typeset -F 3 SECONDS=0
+    # A local SECONDS is visible to the plugin, so measure without it.
+    local -F 3 ___start=EPOCHREALTIME ___elapsed
     local -a opts
     zparseopts -E -D -a opts f -command || { +zi-log "{u-warn}Error{b-warn}:{rst} Incorrect options (accepted ones: {opt}-f{rst}, {opt}--command{rst})."; return 1; }
     local url="$1" limit="$3"
@@ -1683,7 +1684,8 @@ builtin setopt noaliases
 
     ZINIT[CUR_USPL2]=
     ZINIT[TIME_INDEX]=$(( ${ZINIT[TIME_INDEX]:-0} + 1 ))
-    ZINIT[TIME_${ZINIT[TIME_INDEX]}_${id_as}]=$SECONDS
+    ___elapsed=$(( EPOCHREALTIME - ___start ))
+    ZINIT[TIME_${ZINIT[TIME_INDEX]}_${id_as}]=$___elapsed
     ZINIT[AT_TIME_${ZINIT[TIME_INDEX]}_${id_as}]=$EPOCHREALTIME
 
     .zinit-set-m-func unset
@@ -1696,7 +1698,8 @@ builtin setopt noaliases
 # $1 - plugin spec (4 formats: user---plugin, user/plugin, user, plugin)
 # $2 - plugin name, if the third format is used
 .zinit-load() {
-    typeset -F 3 SECONDS=0
+    # A local SECONDS is visible to the plugin, so measure without it.
+    local -F 3 ___start=EPOCHREALTIME ___elapsed
     local ___mode="$3" ___limit="$4" ___rst=0 ___retval=0 ___key
     .zinit-any-to-user-plugin "$1" "$2"
     # Hide zinit's internal positional parameters from the eval'd ices.
@@ -1803,7 +1806,8 @@ builtin setopt noaliases
     ZINIT[CUR_USR]= ZINIT[CUR_PLUGIN]= ZINIT[CUR_USPL2]=
 
     ZINIT[TIME_INDEX]=$(( ${ZINIT[TIME_INDEX]:-0} + 1 ))
-    ZINIT[TIME_${ZINIT[TIME_INDEX]}_${___id_as//\//---}]=$SECONDS
+    ___elapsed=$(( EPOCHREALTIME - ___start ))
+    ZINIT[TIME_${ZINIT[TIME_INDEX]}_${___id_as//\//---}]=$___elapsed
     ZINIT[AT_TIME_${ZINIT[TIME_INDEX]}_${___id_as//\//---}]=$EPOCHREALTIME
     return ___retval
 } # ]]]
