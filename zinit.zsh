@@ -2193,6 +2193,7 @@ builtin setopt noaliases
 
 # FUNCTION: .zinit-formatter-bar-util [[[
 .zinit-formatter-bar-util() {
+    local ch
     if [[ $LANG == (#i)*utf-8* ]]; then
         ch=$1
     else
