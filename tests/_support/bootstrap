@@ -55,7 +55,7 @@ git clone \
     --depth=1 \
     --dissociate \
     --no-hardlinks \
-    --reference "${GIT_REPO}" \
+    --reference "$(git rev-parse --path-format=absolute --git-common-dir)" \
     file://${GIT_REPO:A} \
     "${ZINIT[BIN_DIR]}" >/dev/null
 if (( $? != 0 )); then
