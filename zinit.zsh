@@ -2545,7 +2545,9 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 #      (delay), i.e. "burst" allows to run package installations from
 #      script, not from prompt.
 @zinit-scheduler() {
-    integer ___ret="${${ZINIT[lro-data]%:*}##*:}"
+    # chpwd and precmd pass no arguments, and $1 is an error under nounset.
+    (( $# )) || builtin set -- ""
+    integer ___ret="${${${ZINIT[lro-data]:-}%:*}##*:}"
     # lro stands for lastarg-retval-option.
     [[ $1 = following ]] && sched +1 'ZINIT[lro-data]="$_:$?:${options[printexitvalue]}"; @zinit-scheduler following "${ZINIT[lro-data]%:*:*}"'
     [[ -n $1 && $1 != (following*|burst) ]] && { local THEFD="$1"; zle -F "$THEFD"; exec {THEFD}<&-; }
@@ -2644,7 +2646,7 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
     }
     ZINIT_RUN[1-correct,___idx-correct]=()
 
-    [[ ${ZINIT[lro-data]##*:} = on ]] && return 0 || return ___ret
+    [[ ${${ZINIT[lro-data]:-}##*:} = on ]] && return 0 || return ___ret
 } # ]]]
 
 #
