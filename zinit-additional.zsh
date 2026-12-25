@@ -16,8 +16,7 @@ builtin setopt noaliases
 
     # Load the plugin
     if [[ ! -r $1 ]] {
-        +zi-log "{error}source: Couldn't read the script {obj}${1}{error}" \
-            ", cannot substitute {data}${ICE[subst]}{error}.{rst}"
+        +zi-log "{e} Failed to read {file}${1}{rst}, {ice}subst{rst} {data}${ICE[subst]}{rst} not applied"
     }
 
     local ___data="$(<$1)"
@@ -124,7 +123,7 @@ function $f {
 # Displays debug report (data recorded in interactive session).
 .zinit-debug-report() {
     if [[ ${ZINIT[DTRACE]} = 1 ]]; then
-        +zi-log "{e} Debug mode active, stop it first via {cmd}zinit debug stop{rst}"
+        +zi-log "{e} Debug mode is active. Run {cmd}zinit debug stop{rst} first"
     else
         (( ${+functions[.zinit-unload]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-autoload.zsh" || return 1
         .zinit-show-report "_dtrace/_dtrace"
@@ -134,7 +133,7 @@ function $f {
 # Revert changes made during debug mode
 .zinit-debug-revert() {
     if [[ ${ZINIT[DTRACE]} = 1 ]]; then
-        +zi-log "{e} Debug mode is active. To stop, run {cmd}zinit debug stop{rst}"
+        +zi-log "{e} Debug mode is active. Run {cmd}zinit debug stop{rst} first"
     else
         (( ${+functions[.zinit-unload]} )) || builtin source "${ZINIT[BIN_DIR]}/zinit-autoload.zsh" || return 1
         .zinit-unload _dtrace _dtrace
@@ -145,7 +144,7 @@ function $f {
 # Start debug mode
 .zinit-debug-start() {
     if [[ $ZINIT[DTRACE] = 1 ]]; then
-        +zi-log "{e} Debug mode currently active"
+        +zi-log "{e} Debug mode is already active"
         return 1
     fi
     (){
@@ -168,7 +167,7 @@ function $f {
 # Stop debug mode
 .zinit-debug-stop() {
     if [[ $ZINIT[DTRACE] = 0 ]]; then
-        +zi-log '{e} Debug mode not active'
+        +zi-log '{e} Debug mode is not active'
         return 0
     else
         ZINIT[DTRACE]=0
