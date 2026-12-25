@@ -1978,7 +1978,8 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                 local nl=$'\n'
                 +zi-log -n "{pre}[self-update]{info} fetching latest changes from {obj}$REPLY{info} branch$nl{rst}"
             fi
-            command git -C "$1" fetch --quiet 2> /dev/null
+            # Without --prune, a stale branch such as "ci" blocks a new branch "ci/x".
+            command git -C "$1" fetch --quiet --prune 2> /dev/null
             local count="$(command git -C "$1" rev-list --left-right --count HEAD...@'{u}' 2> /dev/null)"
             local down="$count[(w)2]"
             if [[ $down -gt 0 ]]; then
@@ -3206,11 +3207,14 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             }
         }
 
-        local main_branch
+        local main_branch remote=origin
         if [[ -d $local_dir/.git ]]; then
+            # clone.defaultRemoteName in the git config can give the remote a different name.
+            local -a remotes=( ${(f)"$(command git -C $local_dir remote)"} )
+            (( ${remotes[(Ie)origin]} )) || remote=${remotes[1]:-origin}
             main_branch=$(builtin cd -q $local_dir && command git symbolic-ref --short -q HEAD) || {
-                main_branch=$(builtin cd -q $local_dir && command git symbolic-ref --short -q refs/remotes/origin/HEAD)
-                main_branch=${main_branch#origin/}
+                main_branch=$(builtin cd -q $local_dir && command git symbolic-ref --short -q refs/remotes/$remote/HEAD)
+                main_branch=${main_branch#$remote/}
             }
         fi
         main_branch=${main_branch:-master}
@@ -3220,7 +3224,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
               integer had_output=0
               local IFS=$'\n'
               # zsh backgrounds only the last pipeline of `a && b | c &`, so $! is stale after a failed fetch.
-              if command git fetch --quiet; then
+              if command git fetch --quiet --prune; then
                 command git --no-pager log --color --date=short --pretty=format:'%Cgreen%cd %h %Creset%s%n' ..${pin:-FETCH_HEAD} | \
                 while read line; do
                   [[ -n ${line%%[[:space:]]##} ]] && {
@@ -3287,7 +3291,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
                       }
                   done
                   ICE=()
-                  (( ZINIT[annex-multi-flag:pull-active] >= 2 )) && [[ -z $pin ]] && command git pull --no-stat ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://|^Updating [0-9a-f]+\.\.[0-9a-f]+$|^Fast-forward$)'
+                  (( ZINIT[annex-multi-flag:pull-active] >= 2 )) && [[ -z $pin ]] && command git pull --no-stat ${=ice[pullopts]:---ff-only} $remote ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://|^Updating [0-9a-f]+\.\.[0-9a-f]+$|^Fast-forward$)'
               }
               return ${ZINIT[annex-multi-flag:pull-active]}
             )
@@ -3303,9 +3307,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             elif [[ -n $pin ]] || (
                 builtin cd -q "$local_dir" # || return 1 - don't return, maybe it's some hook's logic
                 if (( OPTS[opt_-q,--quiet] )) {
-                    command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} &> /dev/null
+                    command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} $remote ${ice[ver]:-$main_branch} &> /dev/null
                 } else {
-                    command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} origin ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://|^Updating [0-9a-f]+\.\.[0-9a-f]+$|^Fast-forward$)'
+                    command git pull --recurse-submodules ${=ice[pullopts]:---ff-only} $remote ${ice[ver]:-$main_branch} |& command grep -E -v '(FETCH_HEAD|up.to.date\.|From.*://|^Updating [0-9a-f]+\.\.[0-9a-f]+$|^Fast-forward$)'
                     return $pipestatus[1]
                 }
             ); then

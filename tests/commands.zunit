@@ -263,6 +263,21 @@
   assert "$(command git -C $ZINIT[PLUGINS_DIR]/tst---updev rev-parse HEAD)" same_as "$full"
 }
 
+@test 'update: works with a renamed remote and a stale branch that blocks a new one' {
+  upd_fixture tst---updremote updremote
+  local pd="$ZINIT[PLUGINS_DIR]/tst---updremote" work="$zi_test_dir/remotes/updremote.work" bare="$zi_test_dir/remotes/updremote.git"
+  command mkdir -p $pd/._zinit
+  command git -C $work push --quiet $bare develop:ci
+  command git -C $pd remote rename origin root &>/dev/null
+  command git -C $pd fetch --quiet
+  command git -C $work push --quiet $bare :ci
+  command git -C $work push --quiet $bare develop:ci/x
+  upd_push_commit updremote
+  run zinit update tst/updremote
+  assert $state equals 0
+  assert "$(command git -C $pd rev-parse HEAD)" same_as "$(command git -C $work rev-parse HEAD)"
+}
+
 @test 'update --all: up-to-date plugin prints "already up to date" after its header' {
   upd_fixture tst---updsame updsame
   run zinit update --all
