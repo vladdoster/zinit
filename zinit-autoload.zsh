@@ -1741,7 +1741,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     for i in "${(o)filtered[@]}"; do
         local is_loaded='{error}U'
         (( ZINIT[STATES__${i}] )) && is_loaded="{happy}L"
-        +zi-log "$(print -f "%2d %s %s\n" ${idx} ${is_loaded} {b}${(D)i//[%]/}{rst})"
+        +zi-log "$(print -f "%2d %s %s\n" ${idx} ${is_loaded} {b}${${i//[%]/}/#$HOME/~}{rst})"
         (( idx+=1 ))
     done
     +zi-log -- '{nl}Loaded: {happy}L{rst} | Unloaded: {error}U{rst}'
@@ -2009,7 +2009,7 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
     # A package manager installs zinit without .git. Git would then use a repository
     # above BIN_DIR, for example the dotfiles of the user.
     if [[ ! -e $ZINIT[BIN_DIR]/.git ]]; then
-        +zi-log "{e} {dir}${(D)ZINIT[BIN_DIR]}{rst} is not a git repository. Update zinit with your package manager"
+        +zi-log "{e} {dir}${ZINIT[BIN_DIR]/#$HOME/~}{rst} is not a git repository. Update zinit with your package manager"
         return 1
     fi
 

@@ -116,15 +116,15 @@ if [[ -n $TERM ]]; then
     (( ++ loop_count ))
     if [[ "$line" = "Cloning into"* ]]; then
       (( tty )) && print -rn -- $'\e[K'
-      print $line
+      print -r -- ${line/$HOME/\~}
       continue
     elif [[ "$line" = (#i)*user*name* || "$line" = (#i)*password* ]]; then
       (( tty )) && print -rn -- $'\e[K'
-      print $line
+      print -r -- ${line/$HOME/\~}
       continue
     elif [[ "$line" = remote:*~*(Counting|Total|Compressing|Enumerating)* || "$line" = fatal:* ]]; then
       (( tty )) && print -rn -- $'\e[K'
-      print $line
+      print -r -- ${line/$HOME/\~}
       continue
     fi
     # "Counting objects: 100% (523/523)" holds the count after the slash

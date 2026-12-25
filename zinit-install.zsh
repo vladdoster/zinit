@@ -544,7 +544,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     local dir spec cmd_spec
     # The plugin == . is a semi-hack/trick to handle 'creinstall .' properly
     if [[ $user == % || ( -z $user && $plugin == . ) ]]; then
-        dir=$plugin cmd_spec=${(D)plugin}
+        dir=$plugin cmd_spec=${plugin/#$HOME/\~}
         spec="{file}$cmd_spec{rst}"
     else
         dir=${ZINIT[PLUGINS_DIR]}/${id_as//\//---} cmd_spec=$id_as
@@ -559,10 +559,10 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     if (( ! $#completions )); then
         (( quiet )) || +zi-log "{w} No completions found in $spec"
     elif [[ ! -d $cdir ]]; then
-        +zi-log "{e} {dir}${(D)cdir}{rst} does not exist. Run {cmd}exec zsh{rst} to recreate it"
+        +zi-log "{e} {dir}${cdir/#$HOME/~}{rst} does not exist. Run {cmd}exec zsh{rst} to recreate it"
         retval=1 completions=()
     elif [[ ! -w $cdir ]]; then
-        +zi-log "{e} {dir}${(D)cdir}{rst} is not writable. Run {cmd}chmod u+w ${(D)cdir}{rst}"
+        +zi-log "{e} {dir}${cdir/#$HOME/~}{rst} is not writable. Run {cmd}chmod u+w ${cdir/#$HOME/~}{rst}"
         retval=1 completions=()
     fi
 
@@ -590,7 +590,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                 if [[ $target = ${ZINIT[PLUGINS_DIR]:A}/* ]]; then
                     owner="{pid}${${target#${ZINIT[PLUGINS_DIR]:A}/}%%/*}{rst}"
                 else
-                    owner="{file}${(D)target}{rst}"
+                    owner="{file}${target/#$HOME/~}{rst}"
                 fi
             fi
         fi
@@ -610,7 +610,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         if $ln_cmd -fs -- "$c" "$dest"; then
             INSTALLED_COMPS+=( $cfile )
         else
-            +zi-log "{e} Failed to link {obj}$cfile{rst} into {dir}${(D)cdir}{rst}"
+            +zi-log "{e} Failed to link {obj}$cfile{rst} into {dir}${cdir/#$HOME/~}{rst}"
             retval=1
         fi
     done
@@ -1184,7 +1184,7 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
                 why="is not readable. Run {cmd}chmod +r{rst} on the file"
             fi
             if [[ -n $why ]]; then
-                +zi-log "{e} {file}${(D)url}{rst} $why"
+                +zi-log "{e} {file}${url/#$HOME/~}{rst} $why"
                 retval=4
             fi
             if (( retval == 4 )) {
@@ -2398,7 +2398,7 @@ zimv() {
         # Last assignment wins in make, so the ice comes after the default prefix.
         install="${build} $make_prefix=$prefix ${make}"
         # +zi-log "{m} ${ice} {faint}${(Ds; ;)build} $make_prefix=$(builtin print -Pnf '%s' ${ZINIT[POLARIS]}) ${make} {rst}"
-        +zi-log "{m} ${ice} Installing in ${(D)ZINIT[ZPFX]}"
+        +zi-log "{m} ${ice} Installing in {dir}${ZINIT[ZPFX]/#$HOME/~}{rst}"
         +zi-log "{dbg} ${ice} eval ${install} 2>/dev/null 1>&2"
         eval "$install" 2>/dev/null 1>&2
         ret=$?
