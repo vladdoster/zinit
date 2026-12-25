@@ -773,3 +773,21 @@
   assert "$output" contains '"^T" transpose-chars'
   assert "$output" contains '"^T" beep'
 }
+
+@test 'update --parallel: leaves no process behind' {
+  local bin="$zi_test_dir/fakebin" pids="$zi_test_dir/sleep-pids"
+  command mkdir -p $bin
+  print -r -- $'#!/bin/sh\necho $$ >> '"$pids"$'\nexec /bin/sleep "$@"' > $bin/sleep; command chmod +x $bin/sleep
+  upd_fixture tst---updjobs updjobs
+  path=( $bin $path )
+  run zinit update --parallel
+  # The watchdog stops a moment after the update returns, so poll for 3 seconds.
+  local pid try; local -a left
+  for try in {1..30}; do
+    left=()
+    for pid ( ${(f)"$(<$pids)"} ) { if kill -0 $pid 2>/dev/null; then left+=( $pid ); fi }
+    (( $#left )) || break
+    command /bin/sleep 0.1
+  done
+  assert "$left" is_empty
+}
