@@ -66,6 +66,19 @@
 
 # vim:ft=zsh:sw=2:sts=2:et:foldmarker={,}:foldmethod=marker
 
+@test 'scheduler polls once per second, and only while a task waits' {
+  polls() { sched | command grep -c '@zinit-scheduler following' }
+  cd_twice() {
+    zle() { :; }; add-zsh-hook() { :; }
+    ZINIT_TASKS=( '<no-data>' ) ZINIT_RUN=()
+    @zinit-scheduler; @zinit-scheduler; polls
+    ZINIT_TASKS+=( "$EPOCHSECONDS+99+1 p 1 light a/b" )
+    @zinit-scheduler; @zinit-scheduler; polls
+  }
+  run cd_twice
+  assert "${(j: :)${(f)output}}" same_as '0 1'
+}
+
 @test 'scheduler hook runs under nounset without arguments' {
   nounset_hook() { unset 'ZINIT[lro-data]'; builtin setopt nounset; @zinit-scheduler }
   run nounset_hook

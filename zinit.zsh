@@ -2530,6 +2530,9 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 .zinit-submit-turbo() {
     local tpe="$1" mode="$2" opt_uspl2="$3" opt_plugin="$4"
 
+    # Before the first prompt, the precmd hook starts the scheduler.
+    [[ -n ${ZINIT[START_TIME]} ]] && .zinit-scheduler-poll
+
     ICE[wait]="${ICE[wait]%%.[0-9]##}"
     ZINIT[WAIT_IDX]=$(( ${ZINIT[WAIT_IDX]:-0} + 1 ))
     ZINIT[WAIT_ICE_${ZINIT[WAIT_IDX]}]="${(j: :)${(qkv)ICE[@]}}"
@@ -2558,6 +2561,12 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
         return idx
     fi
 } # ]]]
+# FUNCTION: .zinit-scheduler-poll [[[
+# Runs @zinit-scheduler in one second, unless a run is already planned.
+.zinit-scheduler-poll() {
+    [[ "${zsh_scheduled_events[*]}" = *'@zinit-scheduler following'* ]] || \
+        sched +1 'ZINIT[lro-data]="$_:$?:${options[printexitvalue]}"; @zinit-scheduler following "${ZINIT[lro-data]%:*:*}"'
+} # ]]]
 # FUNCTION: @zinit-scheduler [[[
 # Searches for timeout tasks, executes them. Theres an array of tasks
 # waiting for execution, this scheduler manages them, detects which ones
@@ -2578,7 +2587,9 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
     (( $# )) || builtin set -- ""
     integer ___ret="${${${ZINIT[lro-data]:-}%:*}##*:}"
     # lro stands for lastarg-retval-option.
-    [[ $1 = following ]] && sched +1 'ZINIT[lro-data]="$_:$?:${options[printexitvalue]}"; @zinit-scheduler following "${ZINIT[lro-data]%:*:*}"'
+    # Without a waiting task the polling stops, and .zinit-submit-turbo starts it again.
+    integer ___pending=$(( ${#ZINIT_TASKS[@]} > 1 || ${#ZINIT_RUN[@]} ))
+    [[ $1 = following ]] && (( ___pending )) && .zinit-scheduler-poll
     [[ -n $1 && $1 != (following*|burst) ]] && { local THEFD="$1"; zle -F "$THEFD"; exec {THEFD}<&-; }
     [[ $1 = burst ]] && local -h EPOCHSECONDS=$(( EPOCHSECONDS+10000 ))
     ZINIT[START_TIME]="${ZINIT[START_TIME]:-$EPOCHREALTIME}"
@@ -2641,15 +2652,17 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
             # in "1531252764+2" and replace it with current time.
             ZINIT_TASKS=( ${ZINIT_TASKS[@]/(#b)([0-9]##)(*)/$(( ${match[1]} <= 1 ? ${match[1]} : ___t ))${match[2]}} )
         }
-        # Theres a bug in Zsh: first sched call would not be issued
-        # until a key-press, if "sched +1 ..." would be called inside
-        # zle -F handler. So its done here, in precmd-handle code.
-        sched +1 'ZINIT[lro-data]="$_:$?:${options[printexitvalue]}"; @zinit-scheduler following ${ZINIT[lro-data]%:*:*}'
+        if (( ___pending )); then
+            # Theres a bug in Zsh: first sched call would not be issued
+            # until a key-press, if "sched +1 ..." would be called inside
+            # zle -F handler. So its done here, in precmd-handle code.
+            .zinit-scheduler-poll
 
-        AFD=13371337 # for older Zsh + noclobber option
-        exec {AFD}< <(LANG=C command sleep 0.002; builtin print run;)
-	command true # workaround a Zsh bug, see: https://www.zsh.org/mla/workers/2018/msg00966.html
-        zle -F "$AFD" @zinit-scheduler
+            AFD=13371337 # for older Zsh + noclobber option
+            exec {AFD}< <(LANG=C command sleep 0.002; builtin print run;)
+            command true # workaround a Zsh bug, see: https://www.zsh.org/mla/workers/2018/msg00966.html
+            zle -F "$AFD" @zinit-scheduler
+        fi
     }
 
     local ___task ___idx=0 ___count=0 ___idx2
