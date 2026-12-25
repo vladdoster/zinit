@@ -90,3 +90,17 @@
   run nounset_hook
   assert "$output" does_not_contain 'parameter not set'
 }
+
+@test 'scheduler runs a task once when its atload changes directory' {
+  local dir="$zi_test_dir/plugins/test---turbocd"
+  command mkdir -p "$dir/sub"
+  print 'print SOURCED' > "$dir/turbocd.plugin.zsh"
+  load_turbo() {
+    zle() { :; }
+    zinit wait'0' lucid atload'cd sub; print left=$#ZINIT_RUN' light-mode for test/turbocd
+    chpwd_functions=( @zinit-scheduler )
+    @zinit-scheduler burst
+  }
+  run load_turbo
+  assert "${(j: :)${(f)output}}" same_as 'SOURCED left=0'
+}

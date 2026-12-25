@@ -2587,6 +2587,8 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 #      (delay), i.e. "burst" allows to run package installations from
 #      script, not from prompt.
 @zinit-scheduler() {
+    # A cd in an atload'' ice comes here by chpwd while the task still runs.
+    (( ! $# && ${+___scheduler_busy} )) && return
     # chpwd and precmd pass no arguments, and $1 is an error under nounset.
     (( $# )) || builtin set -- ""
     integer ___ret="${${${ZINIT[lro-data]:-}%:*}##*:}"
@@ -2670,9 +2672,13 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
         fi
     }
 
-    local ___task ___idx=0 ___count=0 ___idx2
+    local ___task ___idx=0 ___count=0 ___idx2 ___scheduler_busy=1
+    local -a ___ran
     # All wait'' objects.
     for ___task ( "${ZINIT_RUN[@]}" ) {
+        # Drop the task first: a fatal error in it ends this function, and the task would run forever.
+        shift ZINIT_RUN
+        ___ran+=( "$___task" )
         .zinit-run-task 1 "${(@z)___task}" && ZINIT_TASKS+=( "$___task" )
         if [[ $(( ++___idx, ___count += ${${REPLY:+1}:-0} )) -gt 0 && $1 != burst ]] {
             AFD=13371337 # for older Zsh + noclobber option
@@ -2685,13 +2691,12 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
     }
     # All unload'' objects.
     for (( ___idx2=1; ___idx2 <= ___idx; ++ ___idx2 )) {
-        .zinit-run-task 2 "${(@z)ZINIT_RUN[___idx2-correct]}"
+        .zinit-run-task 2 "${(@z)___ran[___idx2-correct]}"
     }
     # All load'' & subscribe'' objects.
     for (( ___idx2=1; ___idx2 <= ___idx; ++ ___idx2 )) {
-        .zinit-run-task 3 "${(@z)ZINIT_RUN[___idx2-correct]}"
+        .zinit-run-task 3 "${(@z)___ran[___idx2-correct]}"
     }
-    ZINIT_RUN[1-correct,___idx-correct]=()
 
     [[ ${${ZINIT[lro-data]:-}##*:} = on ]] && return 0 || return ___ret
 } # ]]]
