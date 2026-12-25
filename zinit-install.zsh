@@ -1511,10 +1511,10 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
       _cpu='(amd64|x86_64|x64)'
       ;;
     (armv6l)
-      _os=${_os}eabihf
+      _cpu='arm(v6|el|32|[^a-z0-9]|(#e))' _os=eabihf
       ;;
     (armv7l | armv8l)
-      _os=${_os}eabihf
+      _cpu='arm(v[67]|hf|el|32|[^a-z0-9]|(#e))' _os=eabihf
       ;;
     (*)
       +zi-log "{e} {b}gh-r{rst}Unsupported CPU: {obj}$_cpu{rst}"
@@ -1562,6 +1562,18 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
   init_list=(${(L)init_list[@]#href=?})
   bpicks=(${(s.;.)ICE[bpick]})
   [[ -z $bpicks ]] && bpicks=("")
+  # The words that release files use for each system.
+  local -A os_words=(
+    Darwin  'darwin|apple|dmg|mac((-|)os(x|)|)|os(-|)x'
+    Linux   'linux|musl|appimage'
+    Windows 'win(dows|32|64|)|cygwin|mingw(32|64|)|msvc|exe|msi'
+    Other   '(free|open|net|dragonfly)bsd|solaris|illumos|sunos|aix|plan9|android'
+  )
+  local asset host_os=$(uname -s)
+  [[ $host_os = (MINGW|MSYS|CYGWIN|Windows)* ]] && host_os=Windows
+  local own_words=${os_words[$host_os]} foreign_words=${(j:|:)${(v)os_words[(I)^$host_os]}}
+  [[ $OSTYPE = *android* ]] && own_words+='|android'
+  integer has_own has_foreign
   local bpick bpick_error=""
   reply=()
   for bpick in "${bpicks[@]}"; do
@@ -1572,13 +1584,34 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         +zi-log "{e} {b}gh-r{rst}: {ice}bpick{rst} ice found no release assets To fix, modify the {ice}bpick{rst} glob pattern {glob}$bpick{rst}"
       fi
     else
-      local junk='*((s(ha256|ig|um)|386|asc|md5|txt|vsix)*|(apk|b3|deb|json|pkg|rpm|sh)(#e))|*.pkg.tar.zst|(*.zst~*.tar.zst)';
+      # cargo-dist adds an updater, whose name ends in -update, to a release.
+      local junk='*((s(ha256|ig|um)|386|asc|md5|txt|vsix)*|(apk|b3|deb|json|pkg|rpm|sh|-update)(#e))|*.pkg.tar.zst|(*.zst~*.tar.zst)|*/(completions|man(page|)(s|))[-_.]*';
+      if [[ -n $own_words ]]; then
+        filtered=() has_own=0 has_foreign=0
+        for asset in $list; do
+          if [[ ${asset:t} = (#i)(*[^a-z]|)(${~own_words})([^a-z]*|) ]]; then
+            has_own=1 filtered+=( $asset )
+          elif [[ ${asset:t} = (#i)(*[^a-z]|)(${~foreign_words})([^a-z]*|) ]]; then
+            has_foreign=1
+          else
+            filtered+=( $asset )
+          fi
+        done
+        if (( has_foreign )); then
+          (( has_own )) || filtered=( ${filtered:#(#i)${~junk}} )
+          if (( !$#filtered )); then
+            +zi-log "{e} {b}gh-r{rst}: {pid}$user/$plugin{rst} has no release asset for $host_os. Use the {ice}bpick{rst} ice to select one"
+            return 1
+          fi
+          list=( $filtered )
+        fi
+      fi
       # print -l ${${(m@)list:#${~junk}}:t}
       filtered=( ${(m@)list:#(#i)${~junk}} ) && (( $#filtered > 0 )) && list=( ${filtered[@]} )
     fi
 
-    local -a array=( $(print -rm "*(${MACHTYPE}|${VENDOR}|)*~^*(${parts[1]}|${(L)$(uname)})*" $list[@]) )
-    (( ${#array} > 0 )) && list=( ${array[@]} )
+    local host_glob="*(${MACHTYPE}|${VENDOR}|)*~^*(${parts[1]}|${(L)$(uname)})*"
+    filtered=( ${(M)list:#${~host_glob}} ) && (( $#filtered > 0 )) && list=( $filtered )
 
     for part in "${parts[@]}"; do
       if (( $#list > 1 )); then
@@ -1593,6 +1626,12 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     if (( !$#list )); then
       +zi-log "{e} {b}gh-r{rst}: No GitHub release assets found for {glob}$tag_version{rst}"
       return 1
+    fi
+    # Prefer atuin-<target> to atuin-server-<target>, a second tool of the project.
+    if [[ -z $bpick ]]; then
+      for asset in $list[2,-1]; do
+        [[ ${asset:t} = ${(L)plugin}[-_]* && ${list[1]:t} = ${(L)plugin}[-_][a-z]##${${asset:t}#${(L)plugin}} ]] && list=( $asset )
+      done
     fi
     reply+=( "${list[1]}" )
   done
