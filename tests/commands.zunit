@@ -12,6 +12,7 @@
   typeset -gx HOME="$zi_test_dir"
   typeset -gx ZBIN="$zi_test_dir/polaris/bin"
   load "${PWD}/tests/_support/self_update_fixtures"
+  strip_ansi() { builtin print -r -- "$1" | perl -pe 's/\x1b?\[[0-9;]*[mGK]//g; s/\r//g' }
 }
 
 @test 'help' {
@@ -139,4 +140,19 @@
   run +zi-log -n '{dbg} message'; assert $output contains ''
   run +zi-log -n '{m} message'
   assert $output contains 'message'; assert $state equals 0
+}
+
+@test 'help, README: name the commands that zinit has, and none that is gone' {
+  local readme="$(<$ZINIT[BIN_DIR]/README.md)" word
+  run zinit help
+  local help="$(strip_ansi "$output")"
+  assert "$help" contains '—— plugins {keyword}'
+  assert "$help" contains '—— snippets'
+  assert "$help" does_not_contain 'loaded|list'
+  for word in '`plugins [keyword]`' '`snippets`' '`debug start`' '`zinit completions 5`' 'quiet `zinit self-update` first' '**2** to **5** times faster'; do
+    assert "$readme" contains "$word"
+  done
+  for word in list-plugins list-snippets dtrace dstart; do
+    assert "$readme" does_not_contain "$word"
+  done
 }
