@@ -1275,7 +1275,8 @@ ZINIT[EXTENDED_GLOB]=""
         builtin cd -q "${${${(M)isorg:#(y|yes)}:+$org}:-$user}---${plugin//\//---}"
         command git config credential.https://github.com.username "${user}"
     else
-        +zi-log "{m} Creating the local git repository${${user:+{rst}}:-, free-style without the _local/ part}"
+        [[ -n $user ]] && +zi-log "{m} Creating the local git repository" ||
+            +zi-log "{m} Creating the local git repository, free-style without the _local/ part"
         command mkdir "${user:+${user}---}${plugin//\//---}"
         builtin cd -q "${user:+${user}---}${plugin//\//---}"
         command git init || {
@@ -3205,7 +3206,9 @@ print -- "\nRun 'zinit COMMAND --help' for more information on a command."
             # --reset reinstalls a release, also when it is up to date.
             (( OPTS[opt_-r,--reset] )) && ZINIT[annex-multi-flag:pull-active]=2
             if (( ZINIT[annex-multi-flag:pull-active] <= 1 && !OPTS[opt_-q,--quiet] )) {
-                +zi-log "{m} Already up to date${version:+ ({version}$version{rst})}"
+                local shown=
+                [[ -n $version ]] && shown=" ({version}$version{rst})"
+                +zi-log "{m} Already up to date$shown"
             }
         }
 

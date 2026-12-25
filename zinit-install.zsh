@@ -1464,8 +1464,8 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
     emulate -LR zsh
     setopt extendedglob noshortloops nowarncreateglobal rcquotes typesetsilent
     local IFS= n=$'\n' r=$'\r' zero=$'\0' line seg
-    local -a size match mbegin mend
-    integer cols=${COLUMNS:-80} last=-1 bar filled open
+    local -a size segs match mbegin mend
+    integer cols=${COLUMNS:-80} last=-1 bar filled open i
     (( cols >= 10 )) || cols=80   # no terminal
 
     {
@@ -1483,16 +1483,23 @@ builtin source "${ZINIT[BIN_DIR]}/zinit-side.zsh" || {
         last=$SECONDS
       fi
       # a zero byte stands for a newline: the text before it was a whole line
-      for seg in "${(@ps:\0:)line}"; do
-        seg=${seg//[${r}${n}]/}
+      # The text after the last zero byte is a redraw, such as a spinner frame.
+      segs=( "${(@ps:\0:)line}" )
+      for (( i = 1; i <= ${#segs}; i++ )); do
+        seg=${segs[i]//[${r}${n}]/}
         if [[ $seg == (#b)[\#[:space:]]#(<->(.<->|))% ]]; then
           # 7 columns hold the space and the percentage
           (( bar = cols - 1 - 7, filled = bar * match[1] / 100 ))
           (( bar > 0 )) && print -nr -- "${r}${(r:bar:: :)${(l:filled::#:):-}} ${(l:5:: :)match[1]}%"$'\e[K'
           open=1
-        elif [[ -n $seg ]]; then
+        elif [[ -z $seg ]]; then
+          continue
+        elif (( i < ${#segs} )); then
           print -r -- "${r}${seg}"$'\e[K'
           open=0
+        else
+          print -nr -- "${r}${seg[1,cols-1]}"$'\e[K'
+          open=1
         fi
       done
     done
@@ -1974,7 +1981,9 @@ ziextract() {
             fi
         }
     } elif (( warning )) {
-        +zi-log "{e} {b}ziextract{rst}: unknown archive type of {file}${file}{rst}${ext:+ ({obj}${ext}{rst})}, nothing extracted"
+        local shown=
+        [[ -n $ext ]] && shown=" ({obj}$ext{rst})"
+        +zi-log "{e} {b}ziextract{rst}: unknown archive type of {file}${file}{rst}$shown, nothing extracted"
     }
 
     if (( move | move2 )) {

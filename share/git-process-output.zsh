@@ -122,7 +122,11 @@ if [[ -n $TERM ]]; then
       print $line
       continue
     fi
-    if [[ "$line" = (#b)"remote: Counting objects:"[\ ]#([0-9]##)(*) ]]; then
+    # "Counting objects: 100% (523/523)" holds the count after the slash
+    if [[ "$line" = (#b)"remote: Counting objects:"[\ ]#[0-9]##%[\ ]#\([0-9]##/([0-9]##)\)* ]]; then
+      have_1_counting=1
+      counting_1="${match[1]}"
+    elif [[ "$line" = (#b)"remote: Counting objects:"[\ ]#([0-9]##)(*) ]]; then
       have_1_counting=1
       counting_1="${match[1]}"
     fi

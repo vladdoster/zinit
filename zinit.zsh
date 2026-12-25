@@ -2735,7 +2735,7 @@ zinit() {
         --force    opt_-f,--force
         -p         opt_-p,--parallel:"Turn on concurrent, multi-thread update (of all objects)."
         --parallel opt_-p,--parallel
-        -s         opt_-s,--snippets:"snippets:[Update only snippets (i.e.: skip updating plugins).] times:[Show times in seconds instead of milliseconds.]"
+        -s         opt_-s,--snippets:"update:[Update only snippets (i.e.: skip updating plugins).] times:[Show times in seconds instead of milliseconds.]"
         --snippets opt_-s,--snippets
         --seconds  opt_-s,--snippets
         -L         opt_-l,--plugins:"Update only plugins (i.e.: skip updating snippets)."
