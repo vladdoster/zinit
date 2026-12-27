@@ -85,3 +85,122 @@
   run load_turbo
   assert "${(j: :)${(f)output}}" same_as 'SOURCED left=0'
 }
+
+@test 'scheduler polls once per second, and only while a task waits' {
+  polls() { sched | command grep -c '@zinit-scheduler following' }
+  cd_twice() {
+    zle() { :; }; add-zsh-hook() { :; }
+    ZINIT_TASKS=( '<no-data>' ) ZINIT_RUN=()
+    @zinit-scheduler; @zinit-scheduler; polls
+    ZINIT_TASKS+=( "$EPOCHSECONDS+99+1 p 1 light a/b" )
+    @zinit-scheduler; @zinit-scheduler; polls
+  }
+  run cd_twice
+  assert "${(j: :)${(f)output}}" same_as '0 1'
+}
+
+@test 'turbo plugin and snippet load under nounset' {
+  local dir="$zi_test_dir/plugins/test---unsetplug"
+  command mkdir -p "$dir"
+  print 'print PLUGIN-LOADED' > "$dir/unsetplug.plugin.zsh"
+  print 'print SNIPPET-LOADED' > "$zi_test_dir/unset.zsh"
+  load_nounset() {
+    zle() { :; }
+    builtin setopt nounset
+    zinit wait'0' lucid light-mode for test/unsetplug
+    zinit ice wait'0' lucid
+    zinit snippet "$zi_test_dir/unset.zsh"
+    @zinit-scheduler burst
+    print "nounset=$options[nounset]"
+  }
+  run load_nounset
+  assert "$output" contains 'PLUGIN-LOADED'
+  assert "$output" contains 'SNIPPET-LOADED'
+  assert "$output" contains 'nounset=on'
+  assert "$output" does_not_contain 'parameter not set'
+}
+
+@test 'direct load commands work under nounset' {
+  local dir="$zi_test_dir/plugins/test---directplug"
+  command mkdir -p "$dir"
+  print 'print PLUGIN-LOADED' > "$dir/directplug.plugin.zsh"
+  print 'print SNIPPET-LOADED' > "$zi_test_dir/direct.zsh"
+  load_direct() {
+    builtin setopt nounset
+    zinit load test/directplug
+    zinit snippet "$zi_test_dir/direct.zsh"
+    print "nounset=$options[nounset]"
+  }
+  run load_direct
+  assert "$output" contains 'PLUGIN-LOADED'
+  assert "$output" contains 'SNIPPET-LOADED'
+  assert "$output" contains 'nounset=on'
+  assert "$output" does_not_contain 'parameter not set'
+}
+
+@test 'load continues when loaded code turns nounset on' {
+  local dir="$zi_test_dir/plugins/test---setsunset" bang="$zi_test_dir/plugins/test---setsbang" f
+  command mkdir -p "$dir" "$bang"
+  for f in setsunset.plugin extra more; do
+    print "builtin setopt nounset; print RAN-${f:r}" > "$dir/$f.zsh"
+  done
+  print 'builtin setopt nounset; print RAN-bang' > "$bang/setsbang.plugin.zsh"
+  print 'builtin setopt nounset; print RAN-single' > "$zi_test_dir/sets.zsh"
+  load_sets_nounset() {
+    zle() { :; }
+    zinit wait'0' lucid atinit'builtin setopt nounset' src'extra.zsh' multisrc'more.zsh' \
+      atload'builtin setopt nounset; print RAN-atload' light-mode for test/setsunset
+    zinit wait'0' lucid atinit'!builtin setopt nounset' \
+      atload'!builtin setopt nounset; print RAN-tracked' light-mode for test/setsbang
+    zinit ice wait'0' lucid
+    zinit snippet "$zi_test_dir/sets.zsh"
+    @zinit-scheduler burst
+    print "nounset=$options[nounset]"
+  }
+  run load_sets_nounset
+  for f in setsunset extra more atload bang tracked single; do
+    assert "$output" contains "RAN-$f"
+  done
+  assert "$output" contains 'nounset=on'
+  assert "$output" does_not_contain 'parameter not set'
+}
+
+@test 'load continues when a src or multisrc file turns nounset on' {
+  local f
+  for f in one two three; do
+    print "builtin setopt nounset; print RAN-$f" > "$zi_test_dir/$f.zsh"
+  done
+  load_src_nounset() {
+    zle() { :; }
+    local ice as n=0
+    for as in '' command; do
+      for ice in "src$zi_test_dir/one.zsh" "multisrc$zi_test_dir/two.zsh $zi_test_dir/three.zsh"; do
+        command mkdir -p "$zi_test_dir/plugins/test---src$(( ++n ))"
+        : > "$zi_test_dir/plugins/test---src$n/src$n.plugin.zsh"
+        : > "$zi_test_dir/src$n.zsh"
+        zinit wait'0' lucid ${as:+as$as} $ice light-mode for test/src$n
+        zinit ice wait'0' lucid ${as:+as$as} $ice
+        zinit snippet "$zi_test_dir/src$n.zsh"
+      done
+    done
+    @zinit-scheduler burst
+    print "nounset=$options[nounset]"
+  }
+  run load_src_nounset
+  # 3 files as plugin and snippet each sourced and as command
+  assert ${#${(M)${(f)output}:#*RAN-*}} equals 12
+  assert "$output" contains 'nounset=on'
+  assert "$output" does_not_contain 'parameter not set'
+}
+
+@test 'zinit sources under nounset' {
+  source_nounset() {
+    command zsh -f -c 'builtin setopt nounset
+      typeset -A ZINIT
+      ZINIT[HOME_DIR]=$1/unset-home ZINIT[BIN_DIR]=$1/zinit.git
+      builtin source $ZINIT[BIN_DIR]/zinit.zsh
+      print "rc=$? nounset=$options[nounset] loaded=$+functions[@zinit-scheduler]"' zsh "$zi_test_dir"
+  }
+  run source_nounset
+  assert "$output" same_as 'rc=0 nounset=on loaded=1'
+}
