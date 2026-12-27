@@ -1467,7 +1467,9 @@ EOF
                     .zinit-any-to-user-plugin "${ICE2[teleid]}"
                     .zinit-run-delete-hooks plugin "${reply[-2]}" "${reply[-1]}" "$the_id" "$local_dir"
                 }
-                command rm -d -f -r "${ZINIT[HOME_DIR]}"/**/*(-@N) "${ZINIT[HOME_DIR]}"/{'plugins','snippets'}/*(N/^F) ${(q)${${local_dir:#[/[:space:]]##}:-${TMPDIR:-${TMPDIR:-/tmp}}/abcYZX321}}(N)
+                command rm -rf "${${local_dir:#[/[:space:]]##}:-${TMPDIR:-/tmp}/abcYZX321}"
+                # The links into $local_dir are dead only now.
+                command rm -d -f -r "${ZINIT[HOME_DIR]}"/**/*(-@N) "${ZINIT[COMPLETIONS_DIR]}"/*(-@N) "${ZINIT[HOME_DIR]}"/{'plugins','snippets'}/*(N/^F)
                 builtin unset "ZINIT[STATES__${i}]" || builtin unset "ZINIT[STATES__${ICE2[teleid]}]"
                 (( $#o_quiet )) || +zi-log "{m} Uninstalled {b}$i{rst}"
             else
@@ -3386,6 +3388,14 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
                     retval="$hook_rc"
                     builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
                 }
+            done
+
+            # The pull can delete or move a completion. compinit fails on a dead link.
+            local link
+            for link in $ZINIT[COMPLETIONS_DIR]/_*(N-@); do
+                (( ${old_comps[(I)*/${link:t}]} )) || continue
+                command rm -f "$link"
+                .zinit-forget-completion "${link:t}" 1
             done
 
             # Link the completions that the pull or the atpull ice added. The old ones
