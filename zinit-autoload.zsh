@@ -3409,6 +3409,9 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     [[ $2 = restart ]] && \
         +zi-log "{msg2}Restarting the update with the new codebase loaded.{rst}"$'\n'
 
+    # A pager for each long log stops the run until the user quits it.
+    OPTS[opt_-n,--no-pager]=1
+
     local file
     integer sum el update_rc
     for file ( "" -side -install -autoload ) {

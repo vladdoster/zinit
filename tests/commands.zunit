@@ -12,6 +12,27 @@
   typeset -gx HOME="$zi_test_dir"
   typeset -gx ZBIN="$zi_test_dir/polaris/bin"
   load "${PWD}/tests/_support/self_update_fixtures"
+  # Makes a remote with one commit and clones it as a plugin.
+  # $1 - plugin directory, $2 - name of the remote
+  upd_fixture() {
+    local pdir=$1 name=${2:-$1}
+    local bare="$zi_test_dir/remotes/$name.git" work="$zi_test_dir/remotes/$name.work"
+    local -a g=( command git -c user.name=zunit -c user.email=zunit@localhost )
+    command mkdir -p "$zi_test_dir/remotes" "$ZINIT[PLUGINS_DIR]"
+    $g init --quiet --bare -b main "$bare"
+    $g init --quiet -b main "$work"
+    builtin print one >| "$work/$name.plugin.zsh"
+    $g -C "$work" add . && $g -C "$work" commit --quiet -m 'feat: first commit'
+    $g -C "$work" push --quiet "$bare" main
+    $g clone --quiet "$bare" "$ZINIT[PLUGINS_DIR]/$pdir"
+  }
+  upd_push_commit() {
+    local name=$1 work="$zi_test_dir/remotes/$1.work"
+    local -a g=( command git -c user.name=zunit -c user.email=zunit@localhost )
+    builtin print two >> "$work/$name.plugin.zsh"
+    $g -C "$work" commit --quiet -am 'feat: second commit'
+    $g -C "$work" push --quiet "$zi_test_dir/remotes/$name.git" main
+  }
   strip_ansi() { builtin print -r -- "$1" | perl -pe 's/\x1b?\[[0-9;]*[mGK]//g; s/\r//g' }
 }
 
@@ -155,4 +176,14 @@
   for word in list-plugins list-snippets dtrace dstart; do
     assert "$readme" does_not_contain "$word"
   done
+}
+
+@test 'update --all: prints a log without the pager' {
+  less() { command cat > /dev/null; builtin print -- 'PAGER-INVOKED' }
+  upd_fixture tst---updpager updpager
+  upd_push_commit updpager
+  run zinit update --all --plugins
+  command rm -rf $ZINIT[PLUGINS_DIR]/tst---updpager
+  assert "$output" contains 'feat: second commit'
+  assert "$output" does_not_contain 'PAGER-INVOKED'
 }
