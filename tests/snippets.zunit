@@ -82,3 +82,94 @@ EOF
 
 
 # vim:ft=zsh:sw=2:sts=2:et:foldmarker=@test,}:foldmethod=marker
+
+@test 'svn ice: installs, updates and resets a GitHub subdirectory with git' {
+  local work=$zi_test_dir/remotes/mono dir=$ZINIT[SNIPPETS_DIR]/svnmono
+  local -a g=( command git -C $work -c user.name=zunit -c user.email=zunit@localhost )
+  local -x GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.$zi_test_dir/remotes/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/svntst/
+  local url=https://github.com/svntst/mono/trunk/plugins/one
+  command mkdir -p $work/plugins/one; command git init --quiet $work
+  print 'print one' > $work/plugins/one/one.plugin.zsh; print a > $work/plugins/one/lib; print b > $work/other
+  $g add . && $g commit --quiet -m one
+  # a copy from the time of svn has files and no Git repository
+  command mkdir -p $dir/.svn $dir/._zinit; print old > $dir/lib
+  print 1 > $dir/._zinit/mode; print $url > $dir/._zinit/teleid; print $url > $dir/._zinit/url; print svnmono > $dir/._zinit/id-as
+
+  run zinit update svnmono
+  assert $state equals 0
+  assert "$(command ls -A $dir)" does_not_contain '.svn'
+  assert "$(command ls -A $dir)" does_not_contain 'other'
+  assert "$(<$dir/lib)" same_as a
+
+  print c > $work/plugins/one/new; $g add . && $g commit --quiet -m two
+  print edited > $dir/lib
+  run zinit update svnmono
+  assert $state equals 0
+  assert "$(<$dir/new)" same_as c
+  assert "$(<$dir/lib)" same_as edited
+  # the same file changed on both sides
+  print d > $work/plugins/one/lib; $g commit --quiet -am three
+  run zinit update svnmono
+  assert $state not_equal_to 0
+  assert "$(<$dir/lib)" same_as edited
+  run zinit update --reset svnmono
+  assert $state equals 0
+  assert "$(<$dir/lib)" same_as d
+  run zinit delete --yes svnmono
+  assert $state equals 0
+}
+
+@test 'svn ice: a missing GitHub subdirectory leaves nothing behind' {
+  local -x GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.$zi_test_dir/remotes/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/svntst/
+  load_missing() { zinit ice svn id-as'svngone'; zinit snippet https://github.com/svntst/gone/trunk/nosuch }
+  run load_missing
+  assert $state equals 4
+  assert "$(command ls $ZINIT[SNIPPETS_DIR])" does_not_contain svngone
+}
+
+@test 'recipe: svn ice loads a plugin with more files (OMZP::extract)' {
+  recipe() { zinit ice svn; zinit snippet OMZP::extract && (( $+functions[extract] )) }
+  run recipe
+  assert $state equals 0
+  assert "$ZINIT[SNIPPETS_DIR]/OMZP::extract/extract.plugin.zsh" is_file
+  assert "$ZINIT[COMPLETIONS_DIR]/_extract" is_readable
+}
+
+@test 'recipe: as"completion" installs a completion-only plugin (OMZP::celery)' {
+  recipe() { zinit ice as"completion"; zinit snippet OMZP::celery/_celery }
+  run recipe
+  assert $state equals 0
+  assert "$ZINIT[COMPLETIONS_DIR]/_celery" is_readable
+}
+
+@test 'recipe: atinit puts an autoloaded function on fpath (OMZP::scd)' {
+  recipe() {
+    zinit ice svn atinit'fpath+=( $ZINIT[SNIPPETS_DIR]/OMZP::scd )'
+    zinit snippet OMZP::scd && autoload +X scd
+  }
+  run recipe
+  assert $state equals 0
+}
+
+@test 'recipe: a theme loads after its lib files (OMZT::robbyrussell)' {
+  recipe() {
+    local lib
+    for lib in async_prompt git prompt_info_functions spectrum theme-and-appearance; do
+      zinit snippet OMZL::$lib.zsh || return
+    done
+    zinit snippet OMZT::robbyrussell || return
+    [[ -o promptsubst && $PROMPT == *git_prompt_info* ]] && (( $+functions[git_prompt_info] ))
+  }
+  run recipe
+  assert $state equals 0
+}
+
+@test 'recipe: id-as gives a deprecated alias plugin its target (OMZP::laravel4)' {
+  recipe() {
+    zinit ice svn id-as"laravel"; zinit snippet OMZP::laravel || return
+    zinit snippet OMZP::laravel4 2>/dev/null; (( $+aliases[la4] ))
+  }
+  run recipe
+  assert $state equals 0
+  assert "$ZINIT[SNIPPETS_DIR]/laravel/laravel.plugin.zsh" is_file
+}
