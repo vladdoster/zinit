@@ -236,3 +236,21 @@
   assert $state equals 0
   assert "$(command git -C $pd rev-parse HEAD)" same_as "$(command git -C $work rev-parse HEAD)"
 }
+
+@test 'update: a tag in ver reports no commits, and a removed ver ice is forgotten' {
+  upd_fixture tst---updtag updtag
+  local pd=$ZINIT[PLUGINS_DIR]/tst---updtag
+  command git -C $pd tag v1 && command git -C $pd push --quiet origin v1
+  command git -C $pd checkout --quiet v1
+  command mkdir -p $pd/._zinit; builtin print v1 >| $pd/._zinit/ver
+  upd_push_commit updtag
+  run zinit update tst/updtag
+  assert "$output" does_not_contain 'second commit'
+  load_and_update() { zinit light tst/updtag; zinit update tst/updtag }
+  run load_and_update
+  assert "$output" contains 'second commit'
+  assert "$(command ls $pd/._zinit)" does_not_contain ver
+  run cat $pd/updtag.plugin.zsh
+  assert "$output" contains 'two'
+  command rm -rf $pd
+}
