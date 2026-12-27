@@ -698,3 +698,11 @@
   assert $state not_equal_to 0
   assert "$output" contains 'Failed to clone'
 }
+
+@test 'light: a plugin sees the SECONDS of the shell' {
+  upd_fixture tst---seconds seconds
+  print 'print "SECONDS=${(t)SECONDS}"' > $ZINIT[PLUGINS_DIR]/tst---seconds/seconds.plugin.zsh
+  run zinit light tst/seconds
+  assert "$output" contains 'SECONDS=integer-special'
+  command rm -rf $ZINIT[PLUGINS_DIR]/tst---seconds
+}
