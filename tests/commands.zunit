@@ -330,7 +330,7 @@
   }
   local digest=aa
   run zinit update o/tool
-  assert "$output" contains 'already installed'
+  assert "$output" contains 'already up to date'
   digest=bb
   run zinit update o/tool
   assert "$(<$meta/digest)" same_as 'sha256:bb'
@@ -357,4 +357,13 @@
   run pick_older
   assert $state equals 0
   assert "$output" contains '/o/tool/releases/download/v1/tool-linux'
+}
+
+@test 'update --all: up-to-date plugin prints "already up to date" after its header' {
+  upd_fixture tst---updsame updsame
+  run zinit update --all
+  local clean=$(strip_ansi "$output")
+  assert $state equals 0
+  assert $clean contains 'Updating tst/updsame'
+  assert $(print -r -- "$clean" | sed -n '/Updating tst\/updsame/,/^==>/p' | command grep -c 'already up to date') equals 1
 }
