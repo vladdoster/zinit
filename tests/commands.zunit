@@ -260,6 +260,7 @@
   command mkdir -p $ZINIT[PLUGINS_DIR]/tst---updices/._zinit
   print x > $ZINIT[PLUGINS_DIR]/tst---updices/._zinit/no-such-annex-ice
   print 1 > $ZINIT[PLUGINS_DIR]/tst---updices/._zinit/depth
+  print x > $ZINIT[PLUGINS_DIR]/tst---updices/._zinit/digest
   run zinit update tst/updices
   assert $state equals 0
   assert "$(strip_ansi "$output")" contains 'load their annex first: no-such-annex-ice'
@@ -315,4 +316,24 @@
   run pick Darwin x86_64 tool-linux-x86_64 tool-x86_64-pc-windows-gnu.exe completions-1.0.tar.gz
   assert $state equals 1
   assert "$output" contains 'has no release asset for Darwin'
+}
+
+@test 'gh-r: update installs a new file of a moving tag' {
+  (( ${+functions[.zinit-get-latest-gh-r-url-part]} )) || source $ZINIT[BIN_DIR]/zinit-install.zsh
+  local meta=$ZINIT[PLUGINS_DIR]/o---tool/._zinit asset=/o/tool/releases/download/nightly/tool
+  command mkdir -p $meta
+  print gh-r > $meta/from; print nightly > $meta/ver; print null > $meta/as
+  print o/tool > $meta/teleid; print $asset > $meta/is_release; print sha256:aa > $meta/digest
+  .zinit-download-file-stdout() {
+    [[ $1 = *.sig ]] && return 1
+    [[ $1 = */expanded_assets/* ]] && print -r -- "<a href=\"$asset\"> <b value=\"sha256:$digest\">" || print new
+  }
+  local digest=aa
+  run zinit update o/tool
+  assert "$output" contains 'already installed'
+  digest=bb
+  run zinit update o/tool
+  assert "$(<$meta/digest)" same_as 'sha256:bb'
+  assert "$(<$ZINIT[PLUGINS_DIR]/o---tool/tool)" same_as 'new'
+  command rm -rf $ZINIT[PLUGINS_DIR]/o---tool
 }
