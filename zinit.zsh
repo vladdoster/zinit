@@ -6,7 +6,7 @@
 # License: MIT License
 #
 
-# zinit reads unset keys, so source it again without nounset
+# zinit reads unset keys so source it again without nounset
 if [[ -o nounset ]]; then
     builtin setopt unset
     { builtin source "${(%):-%x}" } always { builtin setopt nounset }
@@ -1052,7 +1052,7 @@ builtin setopt noaliases
     # localoptions here would undo .zinit-keep-unset
     () {
         setopt localoptions noautopushd
-        # A failed hop is not worth a diagnostic during shell startup.
+        # a failed hop is not worth a diagnostic during shell startup
         builtin cd -q -- "${2:-$1}" 2>/dev/null || builtin cd -q -- "$1"
         builtin cd -q -- "$1"
     } "$@"
@@ -2455,15 +2455,15 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 #
 
 # FUNCTION: .zinit-run-unset [[[
-# Runs "$@" with nounset off. Restores it afterwards, also when loaded code
-# turned it on.
+# runs a command with nounset off and then restores it
+# even when loaded code turned it on
 .zinit-run-unset() {
     local ___nounset=$options[nounset]
     builtin setopt unset
     { "$@" } always { [[ $___nounset = on ]] && builtin setopt nounset }
 } # ]]]
 # FUNCTION: .zinit-keep-unset [[[
-# Turns nounset off again after loaded code turned it on.
+# turns nounset off again after loaded code turned it on
 .zinit-keep-unset() {
     [[ ! -o nounset ]] || { ___nounset=on; builtin setopt unset; }
 } # ]]]
@@ -2537,7 +2537,7 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
 .zinit-submit-turbo() {
     local tpe="$1" mode="$2" opt_uspl2="$3" opt_plugin="$4"
 
-    # Before the first prompt, the precmd hook starts the scheduler.
+    # before the first prompt the precmd hook starts the scheduler
     [[ -n ${ZINIT[START_TIME]} ]] && .zinit-scheduler-poll
 
     ICE[wait]="${ICE[wait]%%.[0-9]##}"
@@ -2569,7 +2569,7 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
     fi
 } # ]]]
 # FUNCTION: .zinit-scheduler-poll [[[
-# Runs @zinit-scheduler in one second, unless a run is already planned.
+# runs @zinit-scheduler in one second unless a run is already planned
 .zinit-scheduler-poll() {
     [[ "${zsh_scheduled_events[*]}" = *'@zinit-scheduler following'* ]] || \
         sched +1 'ZINIT[lro-data]="$_:$?:${options[printexitvalue]}"; @zinit-scheduler following "${ZINIT[lro-data]%:*:*}"'
@@ -2595,7 +2595,7 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
     (( ${+___nounset} )) && [[ ! -o nounset ]] || { .zinit-run-unset @zinit-scheduler "$@"; return }
     integer ___ret="${${ZINIT[lro-data]%:*}##*:}"
     # lro stands for lastarg-retval-option.
-    # Without a waiting task the polling stops, and .zinit-submit-turbo starts it again.
+    # without a waiting task the polling stops and .zinit-submit-turbo starts it again
     integer ___pending=$(( ${#ZINIT_TASKS[@]} > 1 || ${#ZINIT_RUN[@]} ))
     [[ $1 = following ]] && (( ___pending )) && .zinit-scheduler-poll
     [[ -n $1 && $1 != (following*|burst) ]] && { local THEFD="$1"; zle -F "$THEFD"; exec {THEFD}<&-; }
@@ -2661,14 +2661,14 @@ $match[7]}:-${ZINIT[__last-formatter-code]}}}:+}}}//←→}
             ZINIT_TASKS=( ${ZINIT_TASKS[@]/(#b)([0-9]##)(*)/$(( ${match[1]} <= 1 ? ${match[1]} : ___t ))${match[2]}} )
         }
         if (( ___pending )); then
-            # Theres a bug in Zsh: first sched call would not be issued
-            # until a key-press, if "sched +1 ..." would be called inside
-            # zle -F handler. So its done here, in precmd-handle code.
+            # theres a Zsh bug where the first sched call would not be issued
+            # until a key-press if sched +1 would be called inside
+            # zle -F handler so its done here in precmd-handle code
             .zinit-scheduler-poll
 
-            AFD=13371337 # for older Zsh + noclobber option
+            AFD=13371337 # older Zsh and noclobber option
             exec {AFD}< <(LANG=C command sleep 0.002; builtin print run;)
-            command true # workaround a Zsh bug, see: https://www.zsh.org/mla/workers/2018/msg00966.html
+            command true # workaround a Zsh bug see https://www.zsh.org/mla/workers/2018/msg00966.html
             zle -F "$AFD" @zinit-scheduler
         fi
     }

@@ -187,7 +187,7 @@
     print "nounset=$options[nounset]"
   }
   run load_src_nounset
-  # 3 files, as plugin and snippet, sourced and as command
+  # 3 files as plugin and snippet each sourced and as command
   assert ${#${(M)${(f)output}:#*RAN-*}} equals 12
   assert "$output" contains 'nounset=on'
   assert "$output" does_not_contain 'parameter not set'
