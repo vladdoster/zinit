@@ -650,3 +650,16 @@
   assert "$output" does_not_contain 'unrecognized option'
   assert "$output" does_not_contain 'illegal option'
 }
+
+@test 'source: aliases of the user do not expand in the lazy files' {
+  load_with_aliases() {
+    setopt aliases
+    alias -g EOF='2>&1'
+    alias cd=no-such-command
+    source $ZINIT[BIN_DIR]/zinit-autoload.zsh && source $ZINIT[BIN_DIR]/zinit-install.zsh || return
+    [[ -o aliases && -z ${(M)${(v)functions[(I).zinit-*]}:#*no-such-command*} ]]
+  }
+  run load_with_aliases
+  assert $state equals 0
+  assert "$output" is_empty
+}
