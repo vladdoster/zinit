@@ -146,7 +146,7 @@
   local readme="$(<$ZINIT[BIN_DIR]/README.md)" word
   run zinit help
   local help="$(strip_ansi "$output")"
-  assert "$help" contains '—— plugins {keyword}'
+  assert "$help" contains '—— plugins [keyword]'
   assert "$help" contains '—— snippets'
   assert "$help" does_not_contain 'loaded|list'
   for word in '`plugins [keyword]`' '`snippets`' '`debug start`' '`zinit completions 5`' 'quiet `zinit self-update` first' '**2** to **5** times faster'; do

@@ -861,13 +861,13 @@ Following commands are passed to `zinit ...` to obtain described effects.
 
 | Command                           | Description                                                                                                                                         |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cclear`                          | Clear stray and improper completions.                                                                                                               |
+| `cclear`                          | Delete completions with a broken link or an unknown owner.                                                                                          |
 | `cdclear [-q]`                    | Clear compdef replay list. `-q` – quiet.                                                                                                            |
 | `cdisable {cname}`                | Disable completion `cname`.                                                                                                                         |
 | `cdlist`                          | Show compdef replay list.                                                                                                                           |
 | `cdreplay [-q]`                   | Replay compdefs (to be done after compinit). `-q` – quiet.                                                                                          |
 | `cenable {cname}`                 | Enable completion `cname`.                                                                                                                          |
-| `completions \[*columns*\]`       | List completions in use, with <code>columns</code> completions per line. `zinit completions 5` prints 5 completions per line. Default is 3.         |
+| `completions [columns]`           | List the installed completions, enabled or disabled, with `columns` per line. `zinit completions 5` prints 5 per line. Default is 3.                |
 | `compinit`                        | Refresh installed completions.                                                                                                                      |
 | `creinstall [-q] [-Q] {plg-spec}` | Install completions for plugin, can also receive absolute local path. `-q` – quiet. `-Q` - quiet all.                                               |
 | `csearch`                         | Search for available completions from any plugin.                                                                                                   |
@@ -877,11 +877,11 @@ Following commands are passed to `zinit ...` to obtain described effects.
 
 | Command          | Description                                       |
 | ---------------- | ------------------------------------------------- |
-| `debug start`    | Start tracking what's going on in session.        |
-| `debug stop`     | Stop tracking what's going on in session.         |
-| `debug status`   | Show whether the tracking runs.                   |
-| `debug report`   | Report what was going on in session.              |
-| `debug clear`    | Clear report of what was going on in session.     |
+| `debug start`    | Start recording session changes.                  |
+| `debug stop`     | Stop recording.                                   |
+| `debug status`   | Show whether recording is active.                 |
+| `debug report`   | Show the recorded changes.                        |
+| `debug clear`    | Clear the recorded changes.                       |
 | `debug revert`   | Revert changes recorded between start and stop.   |
 
 ### Reports and Statistics<a name="reports-and-statistics"></a>
@@ -889,8 +889,8 @@ Following commands are passed to `zinit ...` to obtain described effects.
 | Command                  | Description                                                                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bindkeys`               | Lists bindkeys set up by each plugin.                                                                                                                    |
-| `plugins [keyword]`      | Show what plugins are loaded (filter with 'keyword').                                                                                                    |
-| `snippets`               | List snippets in formatted and colorized manner. Requires `tree` program.                                                                                |
+| `plugins [keyword]`      | List the plugins loaded or unloaded in this session, filtered by keyword.                                                                                |
+| `snippets`               | Show the snippets directory as a tree. Needs `eza`, `exa`, or `tree`.                                                                                    |
 | `recently [time-spec]`   | Show plugins that changed recently, argument is e.g. 1 month 2 days.                                                                                     |
 | `report {plg-spec}`      | Show plugin report. `--all` – do it for all plugins.                                                                                                     |
 | `status {plg-spec}`      | Git status for plugin or svn status for snippet. `--all` – do it for all plugins and snippets.                                                           |
@@ -960,7 +960,7 @@ zinit uncompile [options] PLUGIN
 
 To update Zinit issue `zinit self-update` in the command line. The changelog is shown in a pager – pass `-n`/`--no-pager` to print it to the terminal instead, or `-q`/`--quiet` to skip it.
 
-To update all plugins and snippets, issue `zinit update`. This runs a quiet `zinit self-update` first. If you wish to update only a single plugin/snippet instead
+To update all plugins and snippets, issue `zinit update`. The command runs a quiet `zinit self-update` first. If you wish to update only a single plugin/snippet instead
 issue `zinit update NAME_OF_PLUGIN`. A list of commits will be shown:
 
 <p align="center">

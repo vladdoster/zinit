@@ -1582,7 +1582,7 @@ EOF
            builtin print -r -- "${ZINIT[col-p]}Usage${ZINIT[col-rst]}:
 —— help                          – usage information
 —— bindkeys                      – lists bindkeys set up by each plugin
-—— cclear                        – clear stray and improper completions
+—— cclear                        – delete completions with a broken link or an unknown owner
 —— cd ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}                   – cd into plugin's directory; also support snippets, if feed with URL
 —— cdclear [-q]                  – clear compdef replay list, -q – quiet
 —— cdisable ${ZINIT[col-info]}cname${ZINIT[col-rst]}                – disable completion \`cname'
@@ -1608,13 +1608,13 @@ EOF
 —— load ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}                 – load plugin, can also receive absolute local path
 —— man                           – manual
 —— module                        – manage binary Zsh module shipped with Zinit, see \`zinit module help'
-—— plugins {keyword}             – list installed plugins and their load state (filter with keyword)
+—— plugins [keyword]             – list the plugins loaded or unloaded in this session, filtered by keyword
 —— recall ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}|URL           – fetch saved ice modifiers and construct \`zinit ice ...' command
 —— recently ${ZINIT[col-info]}[time-spec]${ZINIT[col-rst]}          – show plugins that changed recently, argument is e.g. 1 month 2 days
 —— report ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}               – show plugin's report (or all plugins' if ——all passed)
 —— self-update                   – updates and compiles Zinit
 —— snippet [-f] ${ZINIT[col-pname]}{url}${ZINIT[col-rst]}            – source local or remote file (by direct URL), -f: force – don't use cache
-—— snippets                      – list snippets in formatted and colorized manner
+—— snippets                      – show the snippets directory as a tree
 —— srv {service-id} [cmd]        – control a service, command can be: stop,start,restart,next,quit; \`next' moves the service to another Zshell
 —— status ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}|URL           – Git status for plugin or svn status for snippet (or for all those if ——all passed)
 —— stress ${ZINIT[col-pname]}plg-spec${ZINIT[col-rst]}               – test plugin for compatibility with set of options
