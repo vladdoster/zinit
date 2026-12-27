@@ -433,3 +433,15 @@
   assert "$workdir/jq-win32.exe" is_executable
   command rm -rf "$workdir"
 }
+
+@test 'atinit and atload restore the directory when the ice body returns' {
+  # a return in the ice body also ends the zinit function that called it
+  local ice
+  for ice in 'atinit' 'atload' 'atload!'; do
+    local id="test/return-${ice//\!/-bang}"
+    _oldpwd_fixture $id
+    zinit as"null" id-as"$id" ${ice%!}"${(M)ice%!}return 3" for zdharma-continuum/null || true
+    assert "$PWD" same_as "$zi_test_dir"
+    assert "$OLDPWD" same_as "$oldpwd_away"
+  done
+}
