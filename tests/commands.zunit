@@ -539,3 +539,66 @@
   assert "$(<$local_file)" same_as '# v2'
   assert "$(builtin print -r -- "$clean" | command grep -m1 -e 'Resetting' -e 'Downloading http')" contains 'Resetting'
 }
+
+@test 'creinstall: links tagged files, keeps the name of a linked file' {
+  local p="$ZINIT[PLUGINS_DIR]/test---creinstall" c="$ZINIT[COMPLETIONS_DIR]"
+  command mkdir -p $p
+  builtin print -r '#compdef zi-cre-a' >| $p/_zi-cre-a
+  builtin print -r '#compdef zi-cre-tool' >| $p/tool.zsh
+  command ln -sf tool.zsh $p/_zi-cre-tool
+  builtin print -r 'not a completion' >| $p/_zi-cre-untagged
+  run zinit creinstall test/creinstall
+  assert $state equals 0
+  # a color code follows each word so match the plural alone
+  assert $output contains 'completions from'
+  assert $c/_zi-cre-a is_link
+  assert $c/_zi-cre-tool is_link
+  assert "$(builtin print -r -- $c/*zi-cre-untagged*(N) $c/tool.zsh(N))" is_empty
+}
+
+@test 'creinstall: restores a disabled completion' {
+  local p="$ZINIT[PLUGINS_DIR]/test---creinstall2" c="$ZINIT[COMPLETIONS_DIR]"
+  command mkdir -p $p
+  builtin print -r '#compdef zi-cre-b' >| $p/_zi-cre-b
+  run zinit creinstall -Q test/creinstall2
+  assert $state equals 0
+  assert $output is_empty
+  run zinit cdisable zi-cre-b
+  assert $c/zi-cre-b is_link
+  run zinit creinstall -q test/creinstall2
+  assert $state equals 0
+  assert $c/_zi-cre-b is_link
+  assert "$(builtin print -r -- $c/zi-cre-b(N))" is_empty
+}
+
+@test 'creinstall: fails without an argument, on an unknown option, on a read-only directory' {
+  local p="$ZINIT[PLUGINS_DIR]/test---creinstall3" c="$ZINIT[COMPLETIONS_DIR]"
+  run zinit creinstall
+  assert $state equals 1
+  assert $output contains 'Argument needed'
+  run zinit creinstall test/creinstall3 --bogus
+  assert $state equals 1
+  assert $output contains 'Incorrect options given'
+  run zinit creinstall test/creinstall3 -h
+  assert $state equals 1
+  assert $output contains 'HELP FOR'
+  # a chmod does not stop root so the second half needs a normal user
+  (( EUID )) || return 0
+  command mkdir -p $p
+  builtin print -r '#compdef zi-cre-c' >| $p/_zi-cre-c
+  command chmod 555 $c
+  run zinit creinstall test/creinstall3
+  command chmod 755 $c
+  assert $state equals 1
+  assert $output contains 'is not writable'
+}
+
+@test 'creinstall: links through a symlinked plugin directory, not to its real path' {
+  local real="$zi_test_dir/nfs/crelink" c="$ZINIT[COMPLETIONS_DIR]"
+  command mkdir -p $real
+  builtin print -r '#compdef zi-cre-l' >| $real/_zi-cre-l
+  command ln -sfn $real $ZINIT[PLUGINS_DIR]/test---crelink
+  run zinit creinstall -Q test/crelink
+  assert $state equals 0
+  assert "$(command readlink $c/_zi-cre-l)" same_as "$ZINIT[PLUGINS_DIR]/test---crelink/_zi-cre-l"
+}

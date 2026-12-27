@@ -256,10 +256,11 @@
     fi
     .zinit-any-colorify-as-uspl2 "$1" "$2"
 
-    +zi-log "{error}No such (plugin or snippet){rst}: $REPLY."
-
+    local expands
     [[ $nospec -eq 0 && $spec1 != $spec2 ]] \
-      && +zi-log "(expands to: {file}${spec2#%}{rst})."
+      && expands=" (expands to {file}${spec2#%}{rst})"
+
+    +zi-log "{e} No such plugin or snippet: $REPLY$expands"
 
     return 1
   fi

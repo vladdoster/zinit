@@ -869,7 +869,7 @@ Following commands are passed to `zinit ...` to obtain described effects.
 | `cenable {cname}`                 | Enable completion `cname`.                                                                                                                          |
 | `completions [columns]`           | List the installed completions, enabled or disabled, with `columns` per line. `zinit completions 5` prints 5 per line. Default is 3.                |
 | `compinit`                        | Refresh installed completions.                                                                                                                      |
-| `creinstall [-q] [-Q] {plg-spec}` | Install completions for plugin, can also receive absolute local path. `-q` – quiet. `-Q` - quiet all.                                               |
+| `creinstall [-q] [-Q] {plg-spec}` | Install completions for plugin, can also receive absolute local path. `-q`, `--quiet` – no line per file. `-Q`, `--silent` – errors only.           |
 | `csearch`                         | Search for available completions from any plugin.                                                                                                   |
 | `cuninstall {plg-spec}`           | Uninstall completions for plugin.                                                                                                                   |
 
