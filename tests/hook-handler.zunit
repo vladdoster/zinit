@@ -65,3 +65,9 @@
 }
 
 # vim:ft=zsh:sw=2:sts=2:et:foldmarker={,}:foldmethod=marker
+
+@test 'scheduler hook runs under nounset without arguments' {
+  nounset_hook() { unset 'ZINIT[lro-data]'; builtin setopt nounset; @zinit-scheduler }
+  run nounset_hook
+  assert "$output" does_not_contain 'parameter not set'
+}
