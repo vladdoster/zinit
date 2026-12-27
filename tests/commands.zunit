@@ -641,3 +641,12 @@
   assert $state equals 0
   assert "$output" contains 'annex hook ran'
 }
+
+@test 'snippets: lists with ls -R when eza, exa and tree are missing' {
+  list_plain() { zsh -fc 'hash -f; unhash eza exa tree 2>/dev/null; typeset -A ZINIT=( HOME_DIR $1 BIN_DIR $2 ); source $2/zinit.zsh; print -r -- "cmd=$ZINIT[LIST_COMMAND]"; zinit snippets' zsh "$@" }
+  run list_plain "$zi_test_dir" "$ZINIT[BIN_DIR]"
+  assert $state equals 0
+  assert "$output" contains 'cmd=ls -R'
+  assert "$output" does_not_contain 'unrecognized option'
+  assert "$output" does_not_contain 'illegal option'
+}
