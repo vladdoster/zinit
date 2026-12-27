@@ -139,6 +139,7 @@ zinit_checkout_ref() {
     echo_success "Checked out $git_obj_type $ref"
   else
     echo_error "Failed to check out $git_obj_type $ref"
+    return 1
   fi
 
   unset ref git_obj_type
@@ -164,7 +165,7 @@ zinit_update() {
   # fetch our branch (to ensure the target commit exists locally)
   zinit_git_exec fetch origin "$ZINIT_BRANCH"
 
-  zinit_checkout_ref
+  zinit_checkout_ref || return 1
   if zinit_git_exec pull origin "$ZINIT_BRANCH"; then
     echo_success "Updated zinit to $(zinit_current_version)"
   fi
@@ -178,15 +179,26 @@ zinit_install() {
 
   echo_info "Installing ${COLOR_BOLD_CYAN}zinit${COLOR_RESET} to " \
     "${COLOR_BOLD_MAGENTA}${ZINIT_INSTALL_DIR}"
+  local clone_status
   {
-    command git clone --progress --branch "$ZINIT_BRANCH" \
-      "https://github.com/${ZINIT_REPO}" \
-      "${ZINIT_REPO_DIR_NAME}" 2>&1 | {
+    {
+      command git clone --progress --branch "$ZINIT_BRANCH" \
+        "https://github.com/${ZINIT_REPO}" \
+        "${ZINIT_REPO_DIR_NAME}" 2>&1
+      # a pipeline returns only its last command's status and sh has no PIPESTATUS
+      echo "$?" > "${ZINIT_TMPDIR}/clone-status"
+    } | {
       "${ZINIT_TMPDIR}/git-process-output.zsh" || cat
     }
   } 2> /dev/null
+  clone_status=$(cat "${ZINIT_TMPDIR}/clone-status")
 
-  zinit_checkout_ref
+  if [ "$clone_status" -ne 0 ]; then
+    echo_error "Failed to clone Zinit to ${COLOR_BOLD_YELLOW}${ZINIT_INSTALL_DIR}"
+    return "$clone_status"
+  fi
+
+  zinit_checkout_ref || return 1
 
   if [ -d "${ZINIT_REPO_DIR_NAME}" ]; then
     echo_success "Zinit succesfully installed to " \
@@ -312,7 +324,7 @@ if [ -d "${ZINIT_INSTALL_DIR}/.git" ]; then
   zinit_update
   ZINIT_UPDATE=1
 else
-  zinit_install
+  zinit_install || exit $?
 fi
 
 if [ -z "$NO_EDIT" ]; then

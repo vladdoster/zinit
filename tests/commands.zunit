@@ -689,3 +689,12 @@
   command rm -f $ZINIT[PLUGINS_DIR]/stray-file
   assert "$output" does_not_contain 'stray-file'
 }
+
+@test 'installer: stops with an error when the clone fails' {
+  local bin="$zi_test_dir/nogit" home="$zi_test_dir/inst-home"
+  command mkdir -p $bin $home
+  print -r -- $'#!/bin/sh\nexit 128' > $bin/git; command chmod +x $bin/git
+  run env PATH="$bin:$PATH" HOME=$home ZDOTDIR=$home XDG_DATA_HOME=$home/data NO_INPUT=1 NO_EDIT=1 NO_TUTORIAL=1 sh $ZINIT[BIN_DIR]/scripts/install.sh
+  assert $state not_equal_to 0
+  assert "$output" contains 'Failed to clone'
+}
