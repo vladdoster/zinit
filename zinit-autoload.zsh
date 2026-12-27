@@ -2936,10 +2936,11 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
     if (( OPTS[opt_-s,--snippets] || !OPTS[opt_-l,--plugins] )) {
         for snip ( "${files[@]}" ) {
             main_counter=main_counter-1
-            # The continue may cause the tail of processes to fall-through to the following plugins-specific `wait'
-            # Should happen only in a very special conditions
-            # TODO handle this
-            [[ ! -f ${snip:h}/url ]] && continue
+            if [[ ! -f ${snip:h}/url ]] {
+                # This can be the last snippet, so collect the running jobs.
+                .zinit-wait-for-update-jobs snippets
+                continue
+            }
             [[ -f ${snip:h}/id-as ]] && \
                 id_as="$(<${snip:h}/id-as)" || \
                 id_as=
@@ -3208,7 +3209,8 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
             ( builtin cd -q "$local_dir" || return 1
               integer had_output=0
               local IFS=$'\n'
-              command git fetch --quiet && \
+              # zsh backgrounds only the last pipeline of `a && b | c &`, so $! is stale after a failed fetch.
+              if command git fetch --quiet; then
                 command git --no-pager log --color --date=short --pretty=format:'%Cgreen%cd %h %Creset%s%n' ..FETCH_HEAD | \
                 while read line; do
                   [[ -n ${line%%[[:space:]]##} ]] && {
@@ -3227,10 +3229,13 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
                 done | \
                 command tee .zinit_lastupd | \
                 .zinit-pager &
-
-              integer pager_pid=$!
-              { sleep 20 && kill -9 $pager_pid 2>/dev/null 1>&2; } &!
-              { wait $pager_pid; } > /dev/null 2>&1
+                integer pager_pid=$!
+                # Redirect the whole watchdog: an open stdout makes a captured update wait for the sleep.
+                # On TERM the watchdog also ends its sleep, so no process outlives the update.
+                { trap 'kill $!; exit' TERM; command sleep 20 & wait $! && kill -9 $pager_pid; } >/dev/null 2>&1 &!
+                integer watchdog_pid=$!
+                { wait $pager_pid; kill $watchdog_pid; } > /dev/null 2>&1
+              fi
 
               local -a log
               { log=( ${(@f)"$(<$local_dir/.zinit_lastupd)"} ); } 2>/dev/null
