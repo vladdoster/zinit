@@ -3111,6 +3111,9 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
 
     .zinit-warn-unknown-ices "$id_as" "$local_dir"
 
+    .zinit-find-completion-files "$local_dir"
+    local -a old_comps=( $reply )
+
     .zinit-any-to-user-plugin ${ice[teleid]:-$id_as}
     user=${reply[1]} plugin=${reply[2]}
 
@@ -3384,6 +3387,12 @@ print -- "\nAvailable ice-modifiers:\n\n${ice_order[*]}"
                     builtin print -Pr -- "${ZINIT[col-warn]}Warning:%f%b ${ZINIT[col-obj]}${arr[5]}${ZINIT[col-warn]} hook returned with ${ZINIT[col-obj]}${hook_rc}${ZINIT[col-rst]}"
                 }
             done
+
+            # Link the completions that the pull or the atpull ice added. The old ones
+            # stay as they are, because cuninstall can remove their links.
+            .zinit-find-completion-files "$local_dir"
+            [[ -n ${reply:|old_comps} && ((0 = ${+ICE[nocompletions]} && ${ICE[as]} != null && ${+ICE[null]} -eq 0) || 0 != ${+ICE[completions]}) ]] && \
+                .zinit-install-completions "$id_as" "" 0 -q
             ICE=()
         }
 
